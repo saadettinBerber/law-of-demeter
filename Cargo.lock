@@ -542,6 +542,9 @@ dependencies = [
 [[package]]
 name = "law-of-demeter-core"
 version = "0.1.0"
+dependencies = [
+ "type-model",
+]
 
 [[package]]
 name = "law-of-demeter-java-source"
@@ -2075,6 +2078,10 @@ dependencies = [
  "serde",
  "stable_deref_trait",
 ]
+
+[[package]]
+name = "type-model"
+version = "0.1.0"
 
 [[package]]
 name = "typed-arena"

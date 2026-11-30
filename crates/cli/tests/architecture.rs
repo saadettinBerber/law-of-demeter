@@ -3,15 +3,27 @@ use std::path::Path;
 
 const WORKSPACE_PREFIX: &str = "law-of-demeter-";
 const CORE: &str = "core";
+const TYPE_MODEL: &str = "type-model";
 const ADAPTERS: [&str; 3] = ["class-file", "java-source", "rust-source"];
 
 #[test]
-fn core_depends_on_no_other_crate() {
-    let dependencies = dependencies_of(CORE);
+fn type_model_depends_on_no_other_crate() {
+    let dependencies = dependencies_of(TYPE_MODEL);
 
     assert!(
         dependencies.is_empty(),
-        "{CORE} must have no dependencies but depends on {dependencies:?}"
+        "{TYPE_MODEL} must have no dependencies but depends on {dependencies:?}"
+    );
+}
+
+#[test]
+fn core_depends_only_on_the_type_model() {
+    let dependencies = dependencies_of(CORE);
+
+    assert_eq!(
+        dependencies,
+        vec![TYPE_MODEL.to_string()],
+        "{CORE} must depend only on {TYPE_MODEL}"
     );
 }
 

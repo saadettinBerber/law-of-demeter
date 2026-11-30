@@ -3,3 +3,6 @@ name = "law-of-demeter-core"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[dependencies]
+type-model.workspace = true
