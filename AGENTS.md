@@ -16,7 +16,7 @@ Java ve desteklenen Rust kaynaklarında Law of Demeter ihlallerini bulan Rust ar
 
   - Application kullanım senaryolarını yürütür; dış ihtiyaçları port'larla ister.
 
-- **type-model:** Tip şekli; core'un tek bağımlılığıdır ve kendisi hiçbir crate'e bağımlı değildir. Başka araçlarla paylaşılmak üzere ortak repoya taşınacak; dil bilmez (`crates/type-model/tests/language_neutral.rs`).
+- **type-model:** Tip şekli ve sınıflandırma (veri yapısı, nesne, melez); core'un tek bağımlılığıdır ve kendisi hiçbir crate'e bağımlı değildir. Başka araçlarla paylaşılmak üzere ortak repoya taşınacak; dil bilmez (`crates/type-model/tests/language_neutral.rs`).
 
 - **Adapter crate'leri:** Port'ları gerçek teknolojiye bağlar ve iş kuralı taşımaz.
 
@@ -44,7 +44,7 @@ Java ve desteklenen Rust kaynaklarında Law of Demeter ihlallerini bulan Rust ar
 
   - Yeni dil, yeni bir adapter crate'idir: kendi kaynak okuyucusu, tip çözümlemesi ve platformu olur; domain değişmez.
 
-  - Domain testlerindeki örnek platform (`sample_platform.rs`) yalnızca testler için bir dili modeller; Java'ya benzeyen örnek adlar orada kalabilir.
+  - Testlerdeki örnek platform (`crates/type-model/src/classification/sample_platform.rs`) yalnızca testler için bir dili modeller; Java'ya benzeyen örnek adlar orada kalabilir. Core testleri onu `sample-platform` özelliğiyle kullanır.
 
   - `crates/core/tests/domain_language.rs` domain üretim koduna dil ayrıntılarının girmediğini denetler.
 
