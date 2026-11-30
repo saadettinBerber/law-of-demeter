@@ -22,7 +22,9 @@ Java ve desteklenen Rust kaynaklarında Law of Demeter ihlallerini bulan Rust ar
 
   - `class-file`: Derlenmiş Java sınıflarından tip şeklini okur; core'a değil yalnızca `type-model`'e bağlıdır.
 
-  - `java-source`: Java kaynak kodunu ayrıştırır.
+  - `java-source`: Java kaynak kodunu ayrıştırır ve tiplerini çözer (`Resolver`); core'a değil yalnızca `type-model`'e bağlıdır.
+
+  - `java-mapping`: Ayrıştırılan Java'yı `java-source`'un çözümüyle domain'in kod modeline çevirir.
 
   - `rust-source`: Cargo projesini yükler; Rust kaynak ve tip bilgisini aynı anlamsal modelden port'lara aktarır.
 
