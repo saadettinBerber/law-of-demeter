@@ -45,9 +45,7 @@ impl MethodMapper<'_> {
                 let operand = self.expression_expecting(operand, Some(&target));
                 Expression::cast(target, operand)
             }
-            model::Expression::Lambda(lambda) => {
-                Expression::lambda(self.lambda(lambda, None).lambda)
-            }
+            model::Expression::Lambda(lambda) => Expression::lambda(self.lambda(lambda, None)),
             model::Expression::MethodReference { target, name, line } => {
                 let reference = MethodReference::new(self.expression(target), name, *line);
                 Expression::method_reference(reference)
@@ -70,9 +68,7 @@ impl MethodMapper<'_> {
     ) -> Expression {
         match expression {
             model::Expression::Call(call) => self.call(call, expected),
-            model::Expression::Lambda(lambda) => {
-                Expression::lambda(self.lambda(lambda, expected).lambda)
-            }
+            model::Expression::Lambda(lambda) => Expression::lambda(self.lambda(lambda, expected)),
             model::Expression::MethodReference { target, name, line } => {
                 Expression::method_reference(self.reference(target, (name, *line), expected))
             }
@@ -291,7 +287,7 @@ impl MethodMapper<'_> {
                     .iter()
                     .map(|parameter| parameter.name.as_str())
                     .collect();
-                let mapped = self.lambda(lambda, target).lambda;
+                let mapped = self.lambda(lambda, target);
                 Argument::Lambda(links.on_lambda(mapped, &names))
             }
             model::Expression::MethodReference {

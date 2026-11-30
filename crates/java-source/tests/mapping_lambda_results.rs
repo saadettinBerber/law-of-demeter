@@ -151,6 +151,19 @@ fn a_block_lambda_binds_the_result_type_through_its_return() {
     );
 }
 
+#[test]
+fn a_var_local_returned_from_a_block_lambda_binds_the_result_type() {
+    let mapped = mapped_map("o -> {\n   var c = o.getCustomer();\n   return c;\n  }");
+
+    let lambda = ordering()
+        .assign_var("c", reading("getCustomer", customer(), 4))
+        .yielding(Expression::local("c"));
+    assert_eq!(
+        mapped,
+        f(2).call(mapping(lambda, Some(stream_of(customer()))))
+    );
+}
+
 fn branching(first: &str, second: &str) -> String {
     format!(
         "o -> {{\n   if (flag) {{\n    return o.{first}();\n   }}\n   return o.{second}();\n  }}"

@@ -92,7 +92,7 @@ impl MethodMapper<'_> {
         match argument {
             model::Expression::Lambda(lambda) => {
                 let pattern = invocation.functional_returns(self.resolver.types, index)?;
-                Some((pattern, self.lambda(lambda, Some(&target)).result?))
+                Some((pattern, self.lambda_result(lambda, &target)?))
             }
             model::Expression::MethodReference {
                 target: referenced,

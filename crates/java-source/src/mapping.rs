@@ -3,6 +3,7 @@ mod conversions;
 mod expressions;
 mod fields;
 mod inference;
+mod lambda_results;
 mod lambdas;
 mod lineage;
 mod links;
@@ -27,7 +28,7 @@ use law_of_demeter_core::domain::type_shape::TypeRef;
 use crate::platform::CONSTRUCTOR_NAME;
 use crate::{Class, DeclaredType, Method as ParsedMethod, ParseError, SourceFile, parse_with};
 
-use lambdas::Mapped;
+use law_of_demeter_core::domain::method::Lambda;
 use memo::Memo;
 use steps::Steps;
 use types::{Bounds, object};
@@ -82,8 +83,7 @@ struct MethodMapper<'a> {
     resolver: Resolver<'a>,
     method: &'a ParsedMethod,
     exact_locals: HashSet<String>,
-    yields: Option<Vec<Option<TypeRef>>>,
-    lambdas: HashMap<(usize, Option<TypeRef>), Mapped>,
+    lambdas: HashMap<(usize, Option<TypeRef>), Lambda>,
     returns: Option<TypeRef>,
     steps: Steps,
 }
@@ -123,7 +123,6 @@ impl<'a> MethodMapper<'a> {
             },
             method,
             exact_locals: HashSet::new(),
-            yields: None,
             lambdas: HashMap::new(),
             returns,
             steps: Steps::default(),

@@ -9,6 +9,7 @@ pub(super) struct Memo {
     pub(super) exact_calls: HashMap<usize, bool>,
     pub(super) invocations: HashMap<usize, Option<Invocation>>,
     pub(super) calls: HashMap<(usize, Option<TypeRef>), Option<TypeRef>>,
+    pub(super) lambda_results: HashMap<(usize, Option<TypeRef>), Option<TypeRef>>,
 }
 
 pub(super) fn address<T>(node: &T) -> usize {
