@@ -1,10 +1,9 @@
 use super::arguments::{Links, judge_arguments, judge_values};
 use super::expression::{Argument, Expression};
+use super::naming::{is_factory_method, is_query_on_repository, is_repository_query};
 use super::reason::{Reason, Verdict};
 use super::subject::{Context, Judged, Standing, Subject, Target};
-use crate::domain::classification::{
-    Classification, Types, is_factory_method, is_query_on_repository, is_repository_query,
-};
+use crate::domain::classification::{Classification, Types};
 use crate::domain::type_shape::TypeRef;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

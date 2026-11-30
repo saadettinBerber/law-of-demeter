@@ -1,7 +1,4 @@
-use super::{
-    Classification, HybridClass, Platform, Types, is_factory_method, is_query_on_repository,
-    is_repository_query, sample_types,
-};
+use super::{Classification, HybridClass, Platform, Types, sample_types};
 use crate::domain::type_shape::{FieldShape, MethodShape, TypeKind, TypeRef, TypeShape};
 
 #[test]
@@ -567,72 +564,6 @@ fn a_generic_type_that_is_not_a_container_has_no_element() {
     let element = types.element_type(&page);
 
     assert_eq!(element, None);
-}
-
-#[test]
-fn names_that_create_a_new_object_are_factory_methods() {
-    let names = [
-        "create",
-        "createOrder",
-        "of",
-        "ofNullable",
-        "from",
-        "fromJson",
-        "build",
-        "newInstance",
-    ];
-
-    let factories: Vec<_> = names.iter().map(|name| is_factory_method(name)).collect();
-
-    assert_eq!(factories, vec![true; names.len()]);
-}
-
-#[test]
-fn names_that_only_start_with_a_factory_word_are_not_factory_methods() {
-    let names = [
-        "offer", "creator", "created", "rebuild", "fromage", "getId", "newest",
-    ];
-
-    let factories: Vec<_> = names.iter().map(|name| is_factory_method(name)).collect();
-
-    assert_eq!(factories, vec![false; names.len()]);
-}
-
-#[test]
-fn names_that_look_an_object_up_are_repository_queries() {
-    let names = [
-        "find",
-        "findById",
-        "findAll",
-        "load",
-        "loadAll",
-        "fetchOrder",
-    ];
-
-    let queries: Vec<_> = names.iter().map(|name| is_repository_query(name)).collect();
-
-    assert_eq!(queries, vec![true; names.len()]);
-}
-
-#[test]
-fn names_that_only_start_with_a_query_word_are_not_repository_queries() {
-    let names = ["finder", "loader", "fetched", "getById", "create"];
-
-    let queries: Vec<_> = names.iter().map(|name| is_repository_query(name)).collect();
-
-    assert_eq!(queries, vec![false; names.len()]);
-}
-
-#[test]
-fn a_get_call_is_a_query_only_on_a_type_named_repository() {
-    let on_repository = is_query_on_repository("shop.OrderRepository", "getById");
-    let on_other_type = is_query_on_repository("shop.OrderBook", "getById");
-    let other_word_on_repository = is_query_on_repository("shop.OrderRepository", "getter");
-
-    assert_eq!(
-        (on_repository, on_other_type, other_word_on_repository),
-        (true, false, false)
-    );
 }
 
 fn getter(name: &str, field: &str) -> MethodShape {
