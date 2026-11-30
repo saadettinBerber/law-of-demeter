@@ -16,6 +16,8 @@ Java ve desteklenen Rust kaynaklarında Law of Demeter ihlallerini bulan Rust ar
 
   - Application kullanım senaryolarını yürütür; dış ihtiyaçları port'larla ister.
 
+- **type-model:** Tip şekli; core'un tek bağımlılığıdır ve kendisi hiçbir crate'e bağımlı değildir. Başka araçlarla paylaşılmak üzere ortak repoya taşınacak; dil bilmez (`crates/type-model/tests/language_neutral.rs`).
+
 - **Adapter crate'leri:** Port'ları gerçek teknolojiye bağlar ve iş kuralı taşımaz.
 
   - `class-file`: Derlenmiş Java sınıflarından tip şeklini okur.
