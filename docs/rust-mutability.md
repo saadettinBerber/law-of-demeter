@@ -6,13 +6,13 @@
 
 ## Çekirdekte bugün ne var?
 
-[`Members::is_value_object`](../crates/core/src/domain/classification.rs) tam üst sınıf bilgisi, en az bir örnek alanı, bütün örnek alanlarında `is_final`, setter yokluğu ve platformun istediği açık eşitlik metotlarıyla değer kararı verir. Alanın gösterdiği nesneyi veya metot etkisini incelemez. Değer kontrolü davranış/hibrit kararından önce gelir; hesaplayan bir metot bu sezgiyi engellemez.
+[`Members::is_value_object`](../crates/type-model/src/classification.rs) tam üst sınıf bilgisi, en az bir örnek alanı, bütün örnek alanlarında `is_final`, setter yokluğu ve platformun istediği açık eşitlik metotlarıyla değer kararı verir. Alanın gösterdiği nesneyi veya metot etkisini incelemez. Değer kontrolü davranış/hibrit kararından önce gelir; hesaplayan bir metot bu sezgiyi engellemez.
 
-[`FieldShape`](../crates/core/src/domain/type_shape.rs) yalnız alan adı/tipi, `is_static` ve `is_final` taşır. [`class-file`](../crates/class-file/src/shape.rs), `FINAL` bayrağını doğrudan aktarır. Bu alan Rust'taki `&self`, değişmez bağlama veya eşitlik türetmesiyle doldurulmamalıdır. [`MethodShape::writing`](../crates/core/src/domain/type_shape.rs) ise tek parametreyi alana yazan setter tanımına katılır; genel “bir yerlerde yazıyor” etkisini taşımak için kullanılmamalıdır.
+[`FieldShape`](../crates/type-model/src/type_shape.rs) yalnız alan adı/tipi, `is_static` ve `is_final` taşır. [`class-file`](../crates/class-file/src/shape.rs), `FINAL` bayrağını doğrudan aktarır. Bu alan Rust'taki `&self`, değişmez bağlama veya eşitlik türetmesiyle doldurulmamalıdır. [`MethodShape::writing`](../crates/type-model/src/type_shape.rs) ise tek parametreyi alana yazan setter tanımına katılır; genel “bir yerlerde yazıyor” etkisini taşımak için kullanılmamalıdır.
 
-[`Platform`](../crates/core/src/domain/classification/platform.rs) eşitlik metotlarını ad/parametre sayısıyla tanır; gövde veya trait kimliğiyle değer anlamını kanıtlamaz. [`java_platform`](../crates/java-source/src/platform.rs) bazı değişebilir standart tipleri de açıkça `Value` sayar. Bu istisnalar mevcut ürün politikasıdır; `Value` bütün dillerde fiziksel değişmezlik demek değildir.
+[`Platform`](../crates/type-model/src/classification/platform.rs) eşitlik metotlarını ad/parametre sayısıyla tanır; gövde veya trait kimliğiyle değer anlamını kanıtlamaz. [`java_platform`](../crates/java-source/src/platform.rs) bazı değişebilir standart tipleri de açıkça `Value` sayar. Bu istisnalar mevcut ürün politikasıdır; `Value` bütün dillerde fiziksel değişmezlik demek değildir.
 
-Karar çağrıları etkiler: [`stranger_verdict`](../crates/core/src/domain/method/call.rs) yabancı alıcıda `Value` çağrısını serbest bırakır. Konteyner değişikliği ise platformun metot adı kurallarından geçer. Bu yüzden yanlış değer muafiyeti, korunması gereken nesne ilişkisini gizleyebilir. Mevcut [değer testleri](../crates/core/src/domain/classification/tests.rs) final alan, setter, eşitlik ve kalıtım sonuçlarını korur; bu araştırma onları değiştirmedi veya yeniden çalıştırmadı.
+Karar çağrıları etkiler: [`stranger_verdict`](../crates/core/src/domain/method/call.rs) yabancı alıcıda `Value` çağrısını serbest bırakır. Konteyner değişikliği ise platformun metot adı kurallarından geçer. Bu yüzden yanlış değer muafiyeti, korunması gereken nesne ilişkisini gizleyebilir. Mevcut [değer testleri](../crates/type-model/src/classification/tests.rs) final alan, setter, eşitlik ve kalıtım sonuçlarını korur; bu araştırma onları değiştirmedi veya yeniden çalıştırmadı.
 
 ## Yeniden kullanılacak kanıt
 

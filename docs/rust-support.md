@@ -30,10 +30,10 @@ Dil adının üretim kodunda geçmemesi, modelin başka bir dile eksiksiz uyduğ
 | Mevcut davranış | Rust için gereken ayrım |
 |---|---|
 | [`Method`](../crates/core/src/domain/method.rs) her fonksiyona `class_name` ve dolaylı olarak `this` bağlamı veriyor. | Bağımsız fonksiyonun kapsayıcı modülü ile gerçek metot alıcısı ayrı temsil edilmeli. Modül sahte bir nesneye dönüştürülmemeli. |
-| [`TypeKind::Enum`](../crates/core/src/domain/classification.rs) doğrudan değer, `Record` doğrudan veri yapısı sayılıyor. | Rust enum'u nesne taşıyıp davranış uygulayabilir; her `struct` veri yapısı değildir. Türün sözdizimi tek başına karar vermemeli. |
+| [`TypeKind::Enum`](../crates/type-model/src/classification.rs) doğrudan değer, `Record` doğrudan veri yapısı sayılıyor. | Rust enum'u nesne taşıyıp davranış uygulayabilir; her `struct` veri yapısı değildir. Türün sözdizimi tek başına karar vermemeli. |
 | Sınıflandırıcı `private` ve statik metotları davranış saymıyor. | Rust görünürlüğü modül sınırıdır. Çağrılabilirlik, metot alıcısı ve davranışa katkı ayrı bilgiler olmalı. |
 | Değer nesnesi kararı `final` alan ve platformun eşitlik metotlarına bağlı. | Paylaşılan referans ve eşitlik trait'i değişmezlik kanıtı değildir. İç durum değiştirme bilgisi ayrıca gerekir. |
-| [`FieldShape`](../crates/core/src/domain/type_shape.rs) alanın dışarıya açık olup olmadığını taşımıyor; hibrit kararı setter arıyor. | `pub` alanla davranışın birlikte bulunması setter olmadan da ele alınmalı. Alan okuması, alan yazması ve davranış ayrı gözlemler olmalı. |
+| [`FieldShape`](../crates/type-model/src/type_shape.rs) alanın dışarıya açık olup olmadığını taşımıyor; hibrit kararı setter arıyor. | `pub` alanla davranışın birlikte bulunması setter olmadan da ele alınmalı. Alan okuması, alan yazması ve davranış ayrı gözlemler olmalı. |
 | Koleksiyon elemanı son tür parametresinden alınıyor. | `Result<T, E>` başarı değeri `T`'dir; iterator öğesi ilişkili `Item` tipidir. İçeriğin tipi ve hangi girişten geldiği açık taşınmalı. |
 | Akıcı metot, ad/argüman sayısı ve kendi tipini döndürmesiyle bulunuyor. | Aynı adlı trait metotları farklı olabilir. `Self`, `&Self` ve başka bir örneği döndürme arasında fark var; çözülmüş çağrı bilgisi gerekir. |
 | [Tip üzerinden çağrının sonucu](../crates/core/src/domain/method/call.rs) arkadaş sayılıyor. | `<Type as Trait>::method(&value)` bir alıcı çağrısı olabilir. Bağımsız fonksiyon da mevcut nesneyi döndürebilir; sözdizimi yeni nesne kanıtı değildir. |

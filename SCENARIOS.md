@@ -208,7 +208,7 @@ void checkout(Session session) {
 
 - **Yeni sarmalayıcı:** `Holder holder = new Holder(order.wallet())` yalnızca `Holder` nesnesini oluşturur. `holder.charge()` arkadaş çağrısıdır; taşınan cüzdana `holder.wallet.withdraw()` ile uzanmak ihlaldir. Kurucuya bir nesne vermek o nesneyi yeniden oluşturmaz.
 
-- **Derlenen karşılaştırmalar:** [Java fixture](crates/java-source/tests/fixtures/field-friendship/Order.java), geçerli `private` erişimi de içerir; [adaptör bağlantısı testleri](crates/java-source/tests/field_friendship.rs) `javac` ile derlenen tipleri ve kaynağı mevcut `CheckProject` üzerinden değerlendirir.
+- **Derlenen karşılaştırmalar:** [Java fixture](crates/java-mapping/tests/fixtures/field-friendship/Order.java), geçerli `private` erişimi de içerir; [adaptör bağlantısı testleri](crates/java-mapping/tests/field_friendship.rs) `javac` ile derlenen tipleri ve kaynağı mevcut `CheckProject` üzerinden değerlendirir.
 
 - **Örnek projede:** [`CheckoutService.java:16`](examples/shop/src/main/java/shop/service/CheckoutService.java#L16)
 
