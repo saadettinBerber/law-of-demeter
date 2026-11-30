@@ -1,5 +1,5 @@
 use super::{Classification, HybridClass, Platform, Types, sample_types};
-use crate::domain::type_shape::{FieldShape, MethodShape, TypeKind, TypeRef, TypeShape};
+use crate::type_shape::{FieldShape, MethodShape, TypeKind, TypeRef, TypeShape};
 
 #[test]
 fn a_type_the_language_knows_as_a_value_is_a_value() {

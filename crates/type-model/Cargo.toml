@@ -3,3 +3,6 @@ name = "type-model"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[features]
+sample-platform = []

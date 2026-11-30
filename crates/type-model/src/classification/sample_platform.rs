@@ -1,6 +1,6 @@
 use super::{Classification, Platform, Types};
 
-pub(crate) fn sample_types() -> Types {
+pub fn sample_types() -> Types {
     Types::new().with_platform(sample_platform())
 }
 

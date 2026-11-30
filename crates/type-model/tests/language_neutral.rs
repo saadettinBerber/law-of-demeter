@@ -47,13 +47,18 @@ fn test_only_module_names(sources: &[PathBuf]) -> Vec<String> {
             let lines: Vec<&str> = text.lines().collect();
             lines
                 .windows(2)
-                .filter(|pair| pair[0].trim() == "#[cfg(test)]")
+                .filter(|pair| is_test_attribute(pair[0]))
                 .filter_map(|pair| pair[1].trim().strip_prefix("mod "))
                 .filter_map(|rest| rest.strip_suffix(';'))
                 .map(str::to_owned)
                 .collect::<Vec<_>>()
         })
         .collect()
+}
+
+fn is_test_attribute(line: &str) -> bool {
+    let line = line.trim();
+    line == "#[cfg(test)]" || line.starts_with("#[cfg(any(test,")
 }
 
 fn is_test_only(path: &Path, test_only_modules: &[String]) -> bool {

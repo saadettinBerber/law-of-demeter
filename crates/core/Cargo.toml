@@ -6,3 +6,6 @@ publish.workspace = true
 
 [dependencies]
 type-model.workspace = true
+
+[dev-dependencies]
+type-model = { workspace = true, features = ["sample-platform"] }
