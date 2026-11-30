@@ -20,7 +20,7 @@ Java ve desteklenen Rust kaynaklarında Law of Demeter ihlallerini bulan Rust ar
 
 - **Adapter crate'leri:** Port'ları gerçek teknolojiye bağlar ve iş kuralı taşımaz.
 
-  - `class-file`: Derlenmiş Java sınıflarından tip şeklini okur.
+  - `class-file`: Derlenmiş Java sınıflarından tip şeklini okur; core'a değil yalnızca `type-model`'e bağlıdır.
 
   - `java-source`: Java kaynak kodunu ayrıştırır.
 
