@@ -27,6 +27,7 @@ use law_of_demeter_core::domain::type_shape::TypeRef;
 use crate::platform::CONSTRUCTOR_NAME;
 use crate::{Class, DeclaredType, Method as ParsedMethod, ParseError, SourceFile, parse_with};
 
+use lambdas::Mapped;
 use memo::Memo;
 use steps::Steps;
 use types::{Bounds, object};
@@ -78,6 +79,7 @@ struct MethodMapper<'a> {
     lambda_parameters: HashMap<String, TypeRef>,
     yields: Option<Vec<Option<TypeRef>>>,
     memo: Memo,
+    lambdas: HashMap<(usize, Option<TypeRef>), Mapped>,
     returns: Option<TypeRef>,
     steps: Steps,
 }
@@ -110,6 +112,7 @@ impl<'a> MethodMapper<'a> {
             lambda_parameters: HashMap::new(),
             yields: None,
             memo: Memo::default(),
+            lambdas: HashMap::new(),
             returns: method
                 .returns
                 .as_ref()

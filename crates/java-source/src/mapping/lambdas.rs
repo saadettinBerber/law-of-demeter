@@ -48,13 +48,15 @@ impl Typed {
 impl MethodMapper<'_> {
     pub(super) fn lambda(&mut self, lambda: &model::Lambda, target: Option<&TypeRef>) -> Mapped {
         let key = (address(lambda), target.cloned());
-        if let Some(known) = self.memo.lambdas.get(&key) {
+        if let Some(known) = self.lambdas.get(&key) {
             return known.clone();
         }
         let outer = mem::take(&mut self.memo);
+        let outer_lambdas = mem::take(&mut self.lambdas);
         let mapped = self.map_lambda(lambda, target);
         self.memo = outer;
-        self.memo.lambdas.insert(key, mapped.clone());
+        self.lambdas = outer_lambdas;
+        self.lambdas.insert(key, mapped.clone());
         mapped
     }
 
