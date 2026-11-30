@@ -74,7 +74,7 @@ impl MethodMapper<'_> {
         if matching && actual.is_some() && self.exact_value(value) {
             self.exact_locals.insert(name.to_owned());
             if declared.is_none() {
-                self.resolver.locals.insert(name.to_owned(), actual);
+                self.resolver.declare_local(name, actual);
             }
         } else {
             self.exact_locals.remove(name);
@@ -83,7 +83,7 @@ impl MethodMapper<'_> {
 
     pub(super) fn final_type(&self, type_ref: &TypeRef) -> bool {
         class_name(type_ref)
-            .and_then(|name| self.resolver.types.shape(name))
+            .and_then(|name| self.resolver.types().shape(name))
             .is_some_and(|shape| shape.is_final())
     }
 
@@ -94,7 +94,7 @@ impl MethodMapper<'_> {
         functional: Option<&TypeRef>,
     ) -> bool {
         let Some(functional) =
-            functional.and_then(|functional| functional_method(self.resolver.types, functional))
+            functional.and_then(|functional| functional_method(self.resolver.types(), functional))
         else {
             return false;
         };
@@ -129,7 +129,7 @@ impl MethodMapper<'_> {
         else {
             return false;
         };
-        let Some(declared) = Declared::of_invocation(self.resolver.types, &invocation) else {
+        let Some(declared) = Declared::of_invocation(self.resolver.types(), &invocation) else {
             return false;
         };
         if declared.has_fixed_dispatch() {

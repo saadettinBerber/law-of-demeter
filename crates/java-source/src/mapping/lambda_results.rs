@@ -104,7 +104,7 @@ impl Resolver<'_> {
 
     fn yields_in(&mut self, statement: &Statement, yields: &mut Yields) {
         match statement {
-            Statement::Local(local) => self.local_type(local, yields),
+            Statement::Local(local) => self.record_local(local, yields),
             Statement::Expression(expression) => self.bindings_in(expression, yields),
             Statement::Return(Some(expression)) => {
                 yields.push(self.type_of(expression));
@@ -170,7 +170,7 @@ impl Resolver<'_> {
         }
     }
 
-    fn local_type(&mut self, local: &LocalVariable, yields: &mut Yields) {
+    fn record_local(&mut self, local: &LocalVariable, yields: &mut Yields) {
         let declared = self.type_ref(&local.declared_type);
         self.locals.insert(local.name.clone(), declared.clone());
         let Some(initializer) = &local.initializer else {

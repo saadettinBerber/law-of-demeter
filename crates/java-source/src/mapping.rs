@@ -19,6 +19,7 @@ mod types;
 mod writes;
 
 use std::collections::{HashMap, HashSet};
+use std::mem;
 use std::path::Path;
 
 use law_of_demeter_core::domain::classification::Types;
@@ -137,7 +138,7 @@ impl<'a> MethodMapper<'a> {
         } else {
             &self.method.name
         };
-        let method = Method::new(&self.resolver.class.name, name, self.method.line);
+        let method = Method::new(&self.resolver.class().name, name, self.method.line);
         if let Some(body) = &self.method.body {
             self.statements(body);
         }
@@ -145,7 +146,39 @@ impl<'a> MethodMapper<'a> {
     }
 }
 
-impl Resolver<'_> {
+impl<'a> Resolver<'a> {
+    fn types(&self) -> &'a Types {
+        self.types
+    }
+
+    fn class(&self) -> &'a Class {
+        self.class
+    }
+
+    fn declare_local(&mut self, name: &str, type_ref: Option<TypeRef>) {
+        self.locals.insert(name.to_owned(), type_ref);
+    }
+
+    fn local_type(&self, name: &str) -> Option<TypeRef> {
+        self.locals.get(name).cloned().flatten()
+    }
+
+    fn local_names(&self) -> HashSet<String> {
+        self.locals.keys().cloned().collect()
+    }
+
+    fn isolate_memo(&mut self) -> Memo {
+        mem::take(&mut self.memo)
+    }
+
+    fn restore_memo(&mut self, outer: Memo) {
+        self.memo = outer;
+    }
+
+    fn leave_scope(&mut self, outer: HashMap<String, TypeRef>) {
+        self.lambda_parameters = outer;
+    }
+
     fn type_ref(&self, declared: &DeclaredType) -> Option<TypeRef> {
         types::type_ref(declared, &self.bounds)
     }

@@ -34,11 +34,11 @@ impl MethodMapper<'_> {
         if let Some(known) = self.lambdas.get(&key) {
             return known.clone();
         }
-        let outer = mem::take(&mut self.resolver.memo);
+        let outer = self.resolver.isolate_memo();
         let outer_lambdas = mem::take(&mut self.lambdas);
         let outer_exact_calls = mem::take(&mut self.exact_calls);
         let mapped = self.map_lambda(lambda, target);
-        self.resolver.memo = outer;
+        self.resolver.restore_memo(outer);
         self.lambdas = outer_lambdas;
         self.exact_calls = outer_exact_calls;
         self.lambdas.insert(key, mapped.clone());
@@ -64,7 +64,7 @@ impl MethodMapper<'_> {
             .retain(|name| !names.contains(&name.as_str()));
         self.statements(body);
         let result = result.map(|result| self.expression(result));
-        self.resolver.lambda_parameters = outer_parameters;
+        self.resolver.leave_scope(outer_parameters);
         self.exact_locals = outer_exact;
         self.returns = outer_returns;
         let mapped = mem::replace(&mut self.steps, outer_steps).into_lambda(Lambda::new(&names));

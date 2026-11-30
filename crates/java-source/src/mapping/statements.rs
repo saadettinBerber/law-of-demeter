@@ -42,7 +42,7 @@ impl MethodMapper<'_> {
                 update,
                 body,
             } => {
-                let outer: HashSet<_> = self.resolver.locals.keys().cloned().collect();
+                let outer: HashSet<_> = self.resolver.local_names();
                 self.statements(init);
                 let written = assigned_in(body, condition.iter().chain(update));
                 let invariants = self.unwritten_locals(&written);
@@ -63,8 +63,8 @@ impl MethodMapper<'_> {
                 body,
             } => {
                 let iterable = self.expression(iterable);
-                self.resolver.locals.insert(
-                    variable.name.clone(),
+                self.resolver.declare_local(
+                    &variable.name,
                     self.resolver.type_ref(&variable.declared_type),
                 );
                 self.steps.for_each(&variable.name, iterable);
@@ -94,7 +94,7 @@ impl MethodMapper<'_> {
                 catches,
                 finally,
             } => {
-                let outer: HashSet<_> = self.resolver.locals.keys().cloned().collect();
+                let outer: HashSet<_> = self.resolver.local_names();
                 let before = self.exact_locals.clone();
                 let mut written = assigned_in(resources, []);
                 written.extend(assigned_in(body, []));
@@ -149,9 +149,7 @@ impl MethodMapper<'_> {
 
     fn local(&mut self, local: &LocalVariable) {
         let declared = self.resolver.type_ref(&local.declared_type);
-        self.resolver
-            .locals
-            .insert(local.name.clone(), declared.clone());
+        self.resolver.declare_local(&local.name, declared.clone());
         self.exact_locals.remove(&local.name);
         let Some(initializer) = &local.initializer else {
             return;
@@ -169,8 +167,7 @@ impl MethodMapper<'_> {
         };
         let value = Value::parameter(&caught.name, declared.clone());
         self.resolver
-            .locals
-            .insert(caught.name.clone(), Some(declared.clone()));
+            .declare_local(&caught.name, Some(declared.clone()));
         self.steps.assign(&caught.name, Some(declared), value);
         self.statements(&caught.body);
     }
