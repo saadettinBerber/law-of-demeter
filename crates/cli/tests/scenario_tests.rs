@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 const SCENARIOS: &str = "SCENARIOS.md";
-const END_TO_END: &str = "crates/java-source/tests/end_to_end.rs";
+const END_TO_END: &str = "crates/java-mapping/tests/end_to_end.rs";
 const SUMMARY_START: &str = "<summary><strong>";
 const SECTIONS: [(&str, &str); 3] = [
     ("## Uygun değil", "violation"),

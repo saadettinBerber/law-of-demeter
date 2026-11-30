@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use law_of_demeter_cli::{Declarations, Environment, Installation, run, run_command, update};
 use law_of_demeter_core::application::ReadError;
 use law_of_demeter_core::domain::classification::Types;
-use law_of_demeter_java_source::map_source;
+use law_of_demeter_java_mapping::map_source;
 
 fn main() -> ExitCode {
     let mut arguments = std::env::args_os().skip(1).peekable();

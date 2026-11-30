@@ -4,9 +4,8 @@ use std::path::Path;
 const WORKSPACE_PREFIX: &str = "law-of-demeter-";
 const CORE: &str = "core";
 const TYPE_MODEL: &str = "type-model";
-const ADAPTERS: [&str; 3] = ["class-file", "java-source", "rust-source"];
-const TYPE_READER: &str = "class-file";
-const CORE_ADAPTERS: [&str; 2] = ["java-source", "rust-source"];
+const TYPE_READERS: [&str; 2] = ["class-file", "java-source"];
+const CORE_ADAPTERS: [&str; 2] = ["java-mapping", "rust-source"];
 
 #[test]
 fn type_model_depends_on_no_other_crate() {
@@ -30,13 +29,23 @@ fn core_depends_only_on_the_type_model() {
 }
 
 #[test]
-fn the_type_reader_depends_on_the_type_model_and_not_on_core() {
-    let dependencies = dependencies_of(TYPE_READER);
+fn type_readers_depend_on_the_type_model_and_on_no_tool_crate() {
+    let violations: Vec<String> = TYPE_READERS
+        .iter()
+        .flat_map(|reader| {
+            let missing = (!dependencies_of(reader).contains(&TYPE_MODEL.to_string()))
+                .then(|| format!("{reader} does not depend on {TYPE_MODEL}"));
+            let foreign = workspace_dependencies_of(reader)
+                .into_iter()
+                .map(|dependency| format!("{reader} depends on {dependency}"));
+            missing.into_iter().chain(foreign).collect::<Vec<_>>()
+        })
+        .collect();
 
     assert!(
-        dependencies.contains(&TYPE_MODEL.to_string())
-            && !dependencies.contains(&format!("{WORKSPACE_PREFIX}{CORE}")),
-        "{TYPE_READER} must depend on {TYPE_MODEL} and not on {CORE}: {dependencies:?}"
+        violations.is_empty(),
+        "type readers break the dependency rule:\n{}",
+        violations.join("\n")
     );
 }
 
@@ -50,7 +59,9 @@ fn adapters_depend_on_core_and_on_no_other_adapter() {
                 .then(|| format!("{adapter} does not depend on {CORE}"));
             let foreign = workspace
                 .into_iter()
-                .filter(|dependency| dependency != CORE)
+                .filter(|dependency| {
+                    dependency != CORE && !TYPE_READERS.contains(&dependency.as_str())
+                })
                 .map(|dependency| format!("{adapter} depends on {dependency}"));
             missing.into_iter().chain(foreign).collect::<Vec<_>>()
         })
@@ -66,11 +77,12 @@ fn adapters_depend_on_core_and_on_no_other_adapter() {
 #[test]
 fn only_cli_depends_on_the_adapters() {
     let violations: Vec<String> = std::iter::once(&CORE)
-        .chain(ADAPTERS.iter())
+        .chain(TYPE_READERS.iter())
+        .chain(CORE_ADAPTERS.iter())
         .flat_map(|name| {
             workspace_dependencies_of(name)
                 .into_iter()
-                .filter(|dependency| ADAPTERS.contains(&dependency.as_str()))
+                .filter(|dependency| CORE_ADAPTERS.contains(&dependency.as_str()))
                 .map(|dependency| format!("{name} depends on the adapter {dependency}"))
                 .collect::<Vec<_>>()
         })

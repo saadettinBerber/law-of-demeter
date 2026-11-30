@@ -11,6 +11,7 @@ path = "src/main.rs"
 [dependencies]
 law-of-demeter-core.workspace = true
 law-of-demeter-class-file = { path = "../class-file" }
+law-of-demeter-java-mapping = { path = "../java-mapping" }
 law-of-demeter-java-source = { path = "../java-source" }
 law-of-demeter-rust-source = { path = "../rust-source" }
 serde_json = "1"

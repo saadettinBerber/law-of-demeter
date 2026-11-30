@@ -1,6 +1,6 @@
-use law_of_demeter_core::domain::classification::{Classification, Platform};
+use type_model::classification::{Classification, Platform};
 
-pub(crate) const CONSTRUCTOR_NAME: &str = "<init>";
+pub const CONSTRUCTOR_NAME: &str = "<init>";
 
 const VALUE_NAMESPACES: [&str; 1] = ["java.time."];
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/type-model", "crates/core", "crates/class-file", "crates/java-source", "crates/rust-source", "crates/cli"]
+members = ["crates/type-model", "crates/core", "crates/class-file", "crates/java-source", "crates/java-mapping", "crates/rust-source", "crates/cli"]
 exclude = ["third_party/rust-analyzer/ra_ap_hir_def-0.0.358", "third_party/rust-analyzer/ra_ap_hir_ty-0.0.358"]
 
 [workspace.package]
