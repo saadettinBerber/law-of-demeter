@@ -1,4 +1,4 @@
-use law_of_demeter_core::domain::type_shape::TypeRef;
+use type_model::type_shape::TypeRef;
 
 pub(crate) fn field_type(text: &str) -> Result<TypeRef, String> {
     let mut parser = Parser::new(text);

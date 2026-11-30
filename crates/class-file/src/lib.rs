@@ -9,7 +9,7 @@ mod source;
 
 use std::path::Path;
 
-use law_of_demeter_core::domain::type_shape::TypeShape;
+use type_model::type_shape::TypeShape;
 
 pub use error::Error;
 pub use jdk::Jdk;

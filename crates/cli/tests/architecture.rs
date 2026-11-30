@@ -5,6 +5,8 @@ const WORKSPACE_PREFIX: &str = "law-of-demeter-";
 const CORE: &str = "core";
 const TYPE_MODEL: &str = "type-model";
 const ADAPTERS: [&str; 3] = ["class-file", "java-source", "rust-source"];
+const TYPE_READER: &str = "class-file";
+const CORE_ADAPTERS: [&str; 2] = ["java-source", "rust-source"];
 
 #[test]
 fn type_model_depends_on_no_other_crate() {
@@ -28,8 +30,19 @@ fn core_depends_only_on_the_type_model() {
 }
 
 #[test]
+fn the_type_reader_depends_on_the_type_model_and_not_on_core() {
+    let dependencies = dependencies_of(TYPE_READER);
+
+    assert!(
+        dependencies.contains(&TYPE_MODEL.to_string())
+            && !dependencies.contains(&format!("{WORKSPACE_PREFIX}{CORE}")),
+        "{TYPE_READER} must depend on {TYPE_MODEL} and not on {CORE}: {dependencies:?}"
+    );
+}
+
+#[test]
 fn adapters_depend_on_core_and_on_no_other_adapter() {
-    let violations: Vec<String> = ADAPTERS
+    let violations: Vec<String> = CORE_ADAPTERS
         .iter()
         .flat_map(|adapter| {
             let workspace = workspace_dependencies_of(adapter);

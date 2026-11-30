@@ -4,9 +4,7 @@ use cafebabe::{
     ClassAccessFlags, ClassFile, FieldAccessFlags, FieldInfo, MethodAccessFlags, MethodInfo,
     ParseOptions, parse_class_with_options,
 };
-use law_of_demeter_core::domain::type_shape::{
-    FieldShape, MethodShape, TypeKind, TypeRef, TypeShape,
-};
+use type_model::type_shape::{FieldShape, MethodShape, TypeKind, TypeRef, TypeShape};
 
 use crate::accessor::{self, Access};
 use crate::return_flow;

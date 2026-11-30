@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use cafebabe::attributes::AttributeData;
 use cafebabe::parse_class;
-use law_of_demeter_core::domain::type_shape::TypeShape;
 use ristretto_jimage::Image;
+use type_model::type_shape::TypeShape;
 use zip::ZipArchive;
 
 use crate::shape::{self, Scope};

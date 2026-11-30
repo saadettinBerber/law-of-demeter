@@ -522,8 +522,8 @@ name = "law-of-demeter-class-file"
 version = "0.1.0"
 dependencies = [
  "cafebabe",
- "law-of-demeter-core",
  "ristretto_jimage",
+ "type-model",
  "zip",
 ]
 

@@ -3,9 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use law_of_demeter_class_file::{Reading, read_types, read_types_lenient};
-use law_of_demeter_core::domain::type_shape::{
-    FieldShape, MethodShape, TypeKind, TypeRef, TypeShape,
-};
+use type_model::type_shape::{FieldShape, MethodShape, TypeKind, TypeRef, TypeShape};
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")

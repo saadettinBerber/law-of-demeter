@@ -4,9 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use law_of_demeter_class_file::{Error, Jdk, Reading};
-use law_of_demeter_core::domain::type_shape::{
-    FieldShape, MethodShape, TypeKind, TypeRef, TypeShape,
-};
+use type_model::type_shape::{FieldShape, MethodShape, TypeKind, TypeRef, TypeShape};
 
 fn fixture_jdk() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/jdk")

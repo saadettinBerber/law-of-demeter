@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use law_of_demeter_core::domain::type_shape::TypeShape;
+use type_model::type_shape::TypeShape;
 use zip::ZipArchive;
 
 use crate::shape::{self, Scope};
