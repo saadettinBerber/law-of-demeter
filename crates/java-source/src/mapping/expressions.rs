@@ -13,18 +13,21 @@ impl MethodMapper<'_> {
         match expression {
             model::Expression::This | model::Expression::Super => Expression::This,
             model::Expression::Parameter(name) => {
-                Expression::parameter(name, self.parameter_type(name))
+                Expression::parameter(name, self.resolver.parameter_type(name))
             }
             model::Expression::Local(name) | model::Expression::LambdaParameter(name) => {
                 Expression::local(name)
             }
-            model::Expression::Field(name) => {
-                Expression::field(name, self.field_type(&self.resolver.class.name, name))
-            }
+            model::Expression::Field(name) => Expression::field(
+                name,
+                self.resolver.field_type(&self.resolver.class.name, name),
+            ),
             model::Expression::OuterField { owner, name } => {
-                Expression::field(name, self.field_type(owner, name))
+                Expression::field(name, self.resolver.field_type(owner, name))
             }
-            model::Expression::Captured(name) => Expression::field(name, self.captured_type(name)),
+            model::Expression::Captured(name) => {
+                Expression::field(name, self.resolver.captured_type(name))
+            }
             model::Expression::Type(name) => Expression::static_type(named_type(name)),
             model::Expression::StaticImport { owner, name } => {
                 Expression::field_of(Expression::static_type(named_type(owner)), name)
@@ -41,7 +44,7 @@ impl MethodMapper<'_> {
             model::Expression::Assignment { target, value } => self.assignment(target, value),
             model::Expression::Operation(operands) => self.operation(operands),
             model::Expression::Cast { target, operand } => {
-                let target = self.type_ref_or_object(target);
+                let target = self.resolver.type_ref_or_object(target);
                 let operand = self.expression_expecting(operand, Some(&target));
                 Expression::cast(target, operand)
             }
@@ -54,9 +57,10 @@ impl MethodMapper<'_> {
                 operand, bindings, ..
             } => self.instance_of(operand, bindings),
             model::Expression::Switch(switch) => self.switch(switch),
-            model::Expression::ClassLiteral(named) => {
-                Expression::cast(self.class_literal_type(named), Expression::literal())
-            }
+            model::Expression::ClassLiteral(named) => Expression::cast(
+                self.resolver.class_literal_type(named),
+                Expression::literal(),
+            ),
             model::Expression::Literal(_) => Expression::literal(),
         }
     }
@@ -88,7 +92,7 @@ impl MethodMapper<'_> {
         inherited: &[String],
     ) -> Expression {
         let mapped = self.mapped_call(call, expected, inherited);
-        match self.open_returned_by(call, expected) {
+        match self.resolver.open_returned_by(call, expected) {
             Some(returned) => Expression::return_of(mapped.returning(returned)),
             None => Expression::return_of(mapped),
         }
@@ -103,10 +107,11 @@ impl MethodMapper<'_> {
         let receiver = match &call.receiver {
             Some(receiver) => self.expression(receiver),
             None => self
+                .resolver
                 .static_owner(call)
                 .map_or(Expression::This, Expression::static_type),
         };
-        let resolved = self.resolve(call, expected);
+        let resolved = self.resolver.resolve(call, expected);
         let declared = resolved.as_ref().and_then(|resolved| {
             Declared::of_invocation(self.resolver.types, &resolved.invocation)
         });
@@ -183,7 +188,8 @@ impl MethodMapper<'_> {
 
     fn produces_keys(&mut self, call: &model::Call) -> bool {
         let types = self.resolver.types;
-        self.invocation_of(call)
+        self.resolver
+            .invocation_of(call)
             .and_then(|found| Declared::of_invocation(types, &found))
             .is_some_and(|declared| declared.produces_keys(types))
     }
@@ -205,6 +211,7 @@ impl MethodMapper<'_> {
             model::Expression::Call(nested) => {
                 let types = self.resolver.types;
                 let nested = self
+                    .resolver
                     .invocation_of(nested)
                     .and_then(|found| Declared::of_invocation(types, &found));
                 ArgumentLinks {
@@ -253,12 +260,13 @@ impl MethodMapper<'_> {
 
     fn creation(&mut self, created: &model::New, expected: Option<&TypeRef>) -> Expression {
         let invocation = self
+            .resolver
             .constructor_of(created)
             .map(|found| found.expecting(self.resolver.types, expected));
         let declared = invocation
             .as_ref()
             .and_then(|found| Declared::of_invocation(self.resolver.types, found));
-        let mut creation = Creation::new(self.type_ref_or_object(&created.created));
+        let mut creation = Creation::new(self.resolver.type_ref_or_object(&created.created));
         let targets: Vec<_> = (0..created.arguments.len())
             .map(|index| {
                 invocation
@@ -298,7 +306,7 @@ impl MethodMapper<'_> {
                 let reference = self.reference(referenced, (name, *line), target);
                 Argument::MethodReference(links.on_reference(reference))
             }
-            model::Expression::Call(call) if self.is_open(call) => {
+            model::Expression::Call(call) if self.resolver.is_open(call) => {
                 Argument::Value(self.returning_call(call, target, &links.inherited))
             }
             other => Argument::Value(self.expression(other)),
@@ -311,9 +319,12 @@ impl MethodMapper<'_> {
         (name, line): (&str, usize),
         target: Option<&TypeRef>,
     ) -> MethodReference {
-        let result = self.reference_result(referenced, name, target);
+        let result = self.resolver.reference_result(referenced, name, target);
         let reference = MethodReference::new(self.expression(referenced), name, line);
-        let reference = if self.reference_needs_instance_dispatch(referenced, name, target) {
+        let reference = if self
+            .resolver
+            .reference_needs_instance_dispatch(referenced, name, target)
+        {
             reference.calling_instance()
         } else {
             reference
@@ -323,11 +334,11 @@ impl MethodMapper<'_> {
         } else {
             reference
         };
-        let reference = match self.reference_arity(target) {
+        let reference = match self.resolver.reference_arity(target) {
             Some(arity) => reference.taking(arity),
             None => reference,
         };
-        let reference = match self.reference_input(referenced, name, target) {
+        let reference = match self.resolver.reference_input(referenced, name, target) {
             Some(input) => reference.resolving(input),
             None => reference,
         };
@@ -374,9 +385,11 @@ impl MethodMapper<'_> {
     fn field_type_of(&self, target: &model::Expression) -> Option<TypeRef> {
         match target {
             model::Expression::Field(name) => {
-                Some(self.field_type(&self.resolver.class.name, name))
+                Some(self.resolver.field_type(&self.resolver.class.name, name))
             }
-            model::Expression::OuterField { owner, name } => Some(self.field_type(owner, name)),
+            model::Expression::OuterField { owner, name } => {
+                Some(self.resolver.field_type(owner, name))
+            }
             _ => None,
         }
     }

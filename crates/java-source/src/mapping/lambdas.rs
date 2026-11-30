@@ -44,7 +44,7 @@ impl MethodMapper<'_> {
     }
 
     fn map_lambda(&mut self, lambda: &model::Lambda, target: Option<&TypeRef>) -> Lambda {
-        let typed = self.typed_parameters(lambda, target);
+        let typed = self.resolver.typed_parameters(lambda, target);
         let names: Vec<&str> = lambda
             .parameters
             .iter()
@@ -56,7 +56,7 @@ impl MethodMapper<'_> {
         };
         let outer_steps = mem::take(&mut self.steps);
         let outer_returns = self.returns.take();
-        let outer_parameters = self.enter_scope(&typed);
+        let outer_parameters = self.resolver.enter_scope(&typed);
         let outer_exact = self.exact_locals.clone();
         self.exact_locals
             .retain(|name| !names.contains(&name.as_str()));

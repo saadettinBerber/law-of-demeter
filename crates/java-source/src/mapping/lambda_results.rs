@@ -5,7 +5,7 @@ use law_of_demeter_core::domain::type_shape::TypeRef;
 
 use crate::{self as model, Catch, LocalVariable, PatternBinding, Statement};
 
-use super::MethodMapper;
+use super::Resolver;
 use super::inference::common_result;
 use super::lambdas::functional_method;
 use super::lineage::has_variable;
@@ -25,41 +25,38 @@ impl Typed {
 
 type Yields = Vec<Option<TypeRef>>;
 
-impl MethodMapper<'_> {
+impl Resolver<'_> {
     pub(super) fn lambda_result(
         &mut self,
         lambda: &model::Lambda,
         target: &TypeRef,
     ) -> Option<TypeRef> {
         let key = (address(lambda), Some(target.clone()));
-        if let Some(known) = self.resolver.memo.lambda_results.get(&key) {
+        if let Some(known) = self.memo.lambda_results.get(&key) {
             return known.clone();
         }
-        let outer_memo = mem::take(&mut self.resolver.memo);
-        let outer_locals = self.resolver.locals.clone();
+        let outer_memo = mem::take(&mut self.memo);
+        let outer_locals = self.locals.clone();
         let typed = self.typed_parameters(lambda, Some(target));
         let outer_parameters = self.enter_scope(&typed);
         let mut yields = Yields::new();
         self.yields_of(&lambda.body, &mut yields);
-        self.resolver.lambda_parameters = outer_parameters;
-        self.resolver.locals = outer_locals;
-        self.resolver.memo = outer_memo;
-        let result = common_result(self.resolver.types, &yields);
-        self.resolver
-            .memo
-            .lambda_results
-            .insert(key, result.clone());
+        self.lambda_parameters = outer_parameters;
+        self.locals = outer_locals;
+        self.memo = outer_memo;
+        let result = common_result(self.types, &yields);
+        self.memo.lambda_results.insert(key, result.clone());
         result
     }
 
     pub(super) fn enter_scope(&mut self, typed: &[Typed]) -> HashMap<String, TypeRef> {
-        let mut scope = self.resolver.lambda_parameters.clone();
+        let mut scope = self.lambda_parameters.clone();
         for parameter in typed {
             if let Some(known) = parameter.known() {
                 scope.insert(parameter.name.clone(), known.clone());
             }
         }
-        mem::replace(&mut self.resolver.lambda_parameters, scope)
+        mem::replace(&mut self.lambda_parameters, scope)
     }
 
     pub(super) fn typed_parameters(
@@ -89,7 +86,7 @@ impl MethodMapper<'_> {
         target: Option<&TypeRef>,
     ) -> Vec<Option<TypeRef>> {
         let count = lambda.parameters.len();
-        match target.and_then(|target| functional_method(self.resolver.types, target)) {
+        match target.and_then(|target| functional_method(self.types, target)) {
             Some(functional) if functional.parameters.len() == count => functional
                 .parameters
                 .into_iter()
@@ -146,7 +143,7 @@ impl MethodMapper<'_> {
             } => {
                 self.bindings_in(iterable, yields);
                 let declared = self.type_ref(&variable.declared_type);
-                self.resolver.locals.insert(variable.name.clone(), declared);
+                self.locals.insert(variable.name.clone(), declared);
                 self.yields_of(body, yields);
             }
             Statement::While { condition, body } => {
@@ -175,16 +172,14 @@ impl MethodMapper<'_> {
 
     fn local_type(&mut self, local: &LocalVariable, yields: &mut Yields) {
         let declared = self.type_ref(&local.declared_type);
-        self.resolver
-            .locals
-            .insert(local.name.clone(), declared.clone());
+        self.locals.insert(local.name.clone(), declared.clone());
         let Some(initializer) = &local.initializer else {
             return;
         };
         self.bindings_in(initializer, yields);
         if declared.is_none() {
             let inferred = self.type_of(initializer);
-            self.resolver.locals.insert(local.name.clone(), inferred);
+            self.locals.insert(local.name.clone(), inferred);
         }
     }
 
@@ -193,9 +188,7 @@ impl MethodMapper<'_> {
             [only] => self.type_ref_or_object(only),
             _ => TypeRef::class("java.lang.Throwable"),
         };
-        self.resolver
-            .locals
-            .insert(caught.name.clone(), Some(declared));
+        self.locals.insert(caught.name.clone(), Some(declared));
         self.yields_of(&caught.body, yields);
     }
 
@@ -265,9 +258,7 @@ impl MethodMapper<'_> {
     fn bind_types(&mut self, bindings: &[PatternBinding]) {
         for binding in bindings {
             let declared = self.type_ref_or_object(&binding.declared_type);
-            self.resolver
-                .locals
-                .insert(binding.name.clone(), Some(declared));
+            self.locals.insert(binding.name.clone(), Some(declared));
         }
     }
 }

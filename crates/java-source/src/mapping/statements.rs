@@ -65,7 +65,7 @@ impl MethodMapper<'_> {
                 let iterable = self.expression(iterable);
                 self.resolver.locals.insert(
                     variable.name.clone(),
-                    self.type_ref(&variable.declared_type),
+                    self.resolver.type_ref(&variable.declared_type),
                 );
                 self.steps.for_each(&variable.name, iterable);
                 self.exact_locals.remove(&variable.name);
@@ -148,7 +148,7 @@ impl MethodMapper<'_> {
     }
 
     fn local(&mut self, local: &LocalVariable) {
-        let declared = self.type_ref(&local.declared_type);
+        let declared = self.resolver.type_ref(&local.declared_type);
         self.resolver
             .locals
             .insert(local.name.clone(), declared.clone());
@@ -164,7 +164,7 @@ impl MethodMapper<'_> {
     fn catch(&mut self, caught: &Catch) {
         self.exact_locals.remove(&caught.name);
         let declared = match caught.types.as_slice() {
-            [only] => self.type_ref_or_object(only),
+            [only] => self.resolver.type_ref_or_object(only),
             _ => TypeRef::class("java.lang.Throwable"),
         };
         let value = Value::parameter(&caught.name, declared.clone());

@@ -3,9 +3,12 @@ use law_of_demeter_core::domain::type_shape::TypeRef;
 use crate::{self as model};
 
 use super::MethodMapper;
+use super::lambdas::functional_method;
 use super::lineage::class_name;
 use super::links::Declared;
 use super::memo::address;
+use super::returns::Dispatch;
+use super::types::named_type;
 
 impl MethodMapper<'_> {
     pub(super) fn record_call_identity(
@@ -18,8 +21,9 @@ impl MethodMapper<'_> {
             declared.is_some_and(|declared| declared.has_fixed_dispatch() || exact_receiver);
         let returns_receiver = fixed && declared.is_some_and(Declared::returns_receiver);
         let same_return_type = self
+            .resolver
             .receiver_type(call)
-            .zip(self.returned_by(call, None))
+            .zip(self.resolver.returned_by(call, None))
             .is_some_and(|(receiver, returned)| {
                 class_name(&receiver).is_some() && class_name(&receiver) == class_name(&returned)
             });
@@ -35,6 +39,7 @@ impl MethodMapper<'_> {
 
     fn exact_receiver(&mut self, call: &model::Call) -> bool {
         if self
+            .resolver
             .receiver_type(call)
             .as_ref()
             .is_some_and(|type_ref| self.final_type(type_ref))
@@ -68,7 +73,7 @@ impl MethodMapper<'_> {
         declared: Option<&TypeRef>,
         value: &model::Expression,
     ) {
-        let actual = self.type_of(value);
+        let actual = self.resolver.type_of(value);
         let matching = declared.or(actual.as_ref()).and_then(class_name)
             == actual.as_ref().and_then(class_name);
         if matching && actual.is_some() && self.exact_value(value) {
@@ -85,5 +90,59 @@ impl MethodMapper<'_> {
         class_name(type_ref)
             .and_then(|name| self.resolver.types.shape(name))
             .is_some_and(|shape| shape.is_final())
+    }
+
+    pub(super) fn reference_returns_receiver(
+        &mut self,
+        target: &model::Expression,
+        name: &str,
+        functional: Option<&TypeRef>,
+    ) -> bool {
+        let Some(functional) =
+            functional.and_then(|functional| functional_method(self.resolver.types, functional))
+        else {
+            return false;
+        };
+        let (receiver, lookup, arguments) = match target {
+            model::Expression::Type(owner) => {
+                let owner = named_type(owner);
+                if self
+                    .resolver
+                    .invoke(&owner, (name, Dispatch::Static), &functional.parameters)
+                    .is_some()
+                {
+                    return false;
+                }
+                let Some((receiver, arguments)) = functional.parameters.split_first() else {
+                    return false;
+                };
+                let Some(lookup) = self.resolver.supertype_named(receiver, &owner) else {
+                    return false;
+                };
+                (receiver.clone(), lookup, arguments)
+            }
+            _ => {
+                let Some(receiver) = self.resolver.type_of(target) else {
+                    return false;
+                };
+                (receiver.clone(), receiver, functional.parameters.as_slice())
+            }
+        };
+        let Some(invocation) = self
+            .resolver
+            .invoke(&lookup, (name, Dispatch::Instance), arguments)
+        else {
+            return false;
+        };
+        let Some(declared) = Declared::of_invocation(self.resolver.types, &invocation) else {
+            return false;
+        };
+        if declared.has_fixed_dispatch() {
+            return declared.returns_receiver();
+        }
+        (self.final_type(&receiver) || self.exact_value(target))
+            && self
+                .resolver
+                .dispatched_receiver_return(&invocation, &receiver)
     }
 }

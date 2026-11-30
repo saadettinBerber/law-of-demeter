@@ -141,13 +141,15 @@ impl<'a> MethodMapper<'a> {
         }
         self.steps.into_method(method)
     }
+}
 
+impl Resolver<'_> {
     fn type_ref(&self, declared: &DeclaredType) -> Option<TypeRef> {
-        types::type_ref(declared, &self.resolver.bounds)
+        types::type_ref(declared, &self.bounds)
     }
 
     fn type_ref_or_object(&self, declared: &DeclaredType) -> TypeRef {
-        types::type_ref_or_object(declared, &self.resolver.bounds)
+        types::type_ref_or_object(declared, &self.bounds)
     }
 
     fn class_literal_type(&self, named: &DeclaredType) -> TypeRef {
@@ -155,16 +157,11 @@ impl<'a> MethodMapper<'a> {
     }
 
     fn parameter_type(&self, name: &str) -> TypeRef {
-        self.resolver
-            .parameters
-            .get(name)
-            .cloned()
-            .unwrap_or_else(object)
+        self.parameters.get(name).cloned().unwrap_or_else(object)
     }
 
     fn field_type(&self, class_name: &str, field: &str) -> TypeRef {
-        self.resolver
-            .file
+        self.file
             .classes
             .iter()
             .find(|class| class.name == class_name)
@@ -180,8 +177,7 @@ impl<'a> MethodMapper<'a> {
     }
 
     fn captured_type(&self, name: &str) -> TypeRef {
-        self.resolver
-            .class
+        self.class
             .captured
             .iter()
             .rfind(|variable| variable.name == name)

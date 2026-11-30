@@ -64,7 +64,7 @@ impl MethodMapper<'_> {
     fn bind(&mut self, subject: &Expression, bindings: &[PatternBinding]) {
         for binding in bindings {
             self.exact_locals.remove(&binding.name);
-            let declared = self.type_ref_or_object(&binding.declared_type);
+            let declared = self.resolver.type_ref_or_object(&binding.declared_type);
             self.resolver
                 .locals
                 .insert(binding.name.clone(), Some(declared.clone()));

@@ -2,7 +2,7 @@ use law_of_demeter_core::domain::type_shape::TypeRef;
 
 use crate::{self as model};
 
-use super::MethodMapper;
+use super::Resolver;
 use super::returns::Invocation;
 
 pub(super) struct Resolved {
@@ -17,15 +17,13 @@ enum Round {
     Remaining,
 }
 
-impl MethodMapper<'_> {
+impl Resolver<'_> {
     pub(super) fn resolve(
         &mut self,
         call: &model::Call,
         expected: Option<&TypeRef>,
     ) -> Option<Resolved> {
-        let mut invocation = self
-            .invocation_of(call)?
-            .expecting(self.resolver.types, expected);
+        let mut invocation = self.invocation_of(call)?.expecting(self.types, expected);
         let count = call.arguments.len();
         let mut targets: Vec<Option<TypeRef>> = vec![None; count];
         let mut attempted = vec![false; count];
@@ -58,9 +56,9 @@ impl MethodMapper<'_> {
     ) -> bool {
         match argument {
             model::Expression::Lambda(_) | model::Expression::MethodReference { .. } => {
-                invocation.awaits_result(self.resolver.types, index)
+                invocation.awaits_result(self.types, index)
                     && match round {
-                        Round::Ready => invocation.takes_known_inputs(self.resolver.types, index),
+                        Round::Ready => invocation.takes_known_inputs(self.types, index),
                         Round::Nested => false,
                         Round::Remaining => true,
                     }
@@ -77,7 +75,7 @@ impl MethodMapper<'_> {
         index: usize,
     ) -> Invocation {
         match self.result_of(argument, &invocation, index) {
-            Some((pattern, result)) => invocation.binding(self.resolver.types, pattern, result),
+            Some((pattern, result)) => invocation.binding(self.types, pattern, result),
             None => invocation,
         }
     }
@@ -91,7 +89,7 @@ impl MethodMapper<'_> {
         let target = invocation.parameter(index)?.clone();
         match argument {
             model::Expression::Lambda(lambda) => {
-                let pattern = invocation.functional_returns(self.resolver.types, index)?;
+                let pattern = invocation.functional_returns(self.types, index)?;
                 Some((pattern, self.lambda_result(lambda, &target)?))
             }
             model::Expression::MethodReference {
@@ -99,7 +97,7 @@ impl MethodMapper<'_> {
                 name,
                 ..
             } => {
-                let pattern = invocation.functional_returns(self.resolver.types, index)?;
+                let pattern = invocation.functional_returns(self.types, index)?;
                 let result = self.reference_result(referenced, name, Some(&target))?;
                 Some((pattern, result))
             }
