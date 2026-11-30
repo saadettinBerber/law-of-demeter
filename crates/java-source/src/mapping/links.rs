@@ -3,6 +3,7 @@ use law_of_demeter_core::domain::method::{Lambda, MethodReference};
 use law_of_demeter_core::domain::type_shape::{MethodShape, TypeRef, TypeShape};
 
 use super::lambdas::functional_method;
+use super::returns::Invocation;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Feed {
@@ -69,12 +70,18 @@ pub(super) struct Declared {
 }
 
 impl Declared {
-    pub(super) fn of(
-        types: &Types,
-        method: &MethodShape,
-        owner: &TypeShape,
-        argument_count: usize,
-    ) -> Self {
+    pub(super) fn of_invocation(types: &Types, invocation: &Invocation) -> Option<Self> {
+        let selected = invocation.selected()?;
+        let owner = types.shape(&selected.owner)?;
+        Some(Self::of(
+            types,
+            &selected.method,
+            owner,
+            selected.argument_count,
+        ))
+    }
+
+    fn of(types: &Types, method: &MethodShape, owner: &TypeShape, argument_count: usize) -> Self {
         let owner_parameters = owner.type_parameters();
         let owner_type = TypeRef::generic(
             owner.name(),

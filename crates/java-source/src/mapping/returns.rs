@@ -10,7 +10,6 @@ use super::lambdas::functional_method;
 use super::lineage::{
     Ancestor, arguments_of, class_name, erased, has_variable, lineage, substitute,
 };
-use super::links::Declared;
 use super::memo::address;
 use super::overloads::{ArgumentType, Selection, Signature, select};
 use super::types::named_type;
@@ -205,8 +204,15 @@ pub(super) struct Invocation {
     free: Vec<String>,
     bounds: Bindings,
     results: Vec<(TypeRef, TypeRef)>,
-    declared: Option<Declared>,
+    selected: Option<Selected>,
     dispatch: Option<DispatchTarget>,
+}
+
+#[derive(Clone)]
+pub(super) struct Selected {
+    pub(super) owner: String,
+    pub(super) method: MethodShape,
+    pub(super) argument_count: usize,
 }
 
 #[derive(Clone)]
@@ -217,8 +223,8 @@ struct DispatchTarget {
 }
 
 impl Invocation {
-    pub(super) fn declared(&self) -> Option<&Declared> {
-        self.declared.as_ref()
+    pub(super) fn selected(&self) -> Option<&Selected> {
+        self.selected.as_ref()
     }
 
     pub(super) fn parameter(&self, index: usize) -> Option<&TypeRef> {
@@ -374,7 +380,7 @@ impl MethodMapper<'_> {
                 index,
                 bindings,
                 parameters,
-            } => Some(candidates[index].invocation(types, (bindings, parameters), arguments.len())),
+            } => Some(candidates[index].invocation((bindings, parameters), arguments.len())),
             Selection::Ambiguous(indices) => {
                 let contenders: Vec<_> = indices.iter().map(|index| &candidates[*index]).collect();
                 Some(Invocation {
@@ -384,7 +390,7 @@ impl MethodMapper<'_> {
                     free: Vec::new(),
                     bounds: Bindings::new(),
                     results: Vec::new(),
-                    declared: None,
+                    selected: None,
                     dispatch: None,
                 })
             }
@@ -423,7 +429,6 @@ impl Candidate<'_> {
 
     fn invocation(
         &self,
-        types: &Types,
         (bindings, parameters): (Bindings, Vec<TypeRef>),
         argument_count: usize,
     ) -> Invocation {
@@ -434,12 +439,11 @@ impl Candidate<'_> {
             free: self.method.type_parameters().to_vec(),
             bounds: self.declared_bounds(),
             results: Vec::new(),
-            declared: Some(Declared::of(
-                types,
-                self.method,
-                self.ancestor.shape,
+            selected: Some(Selected {
+                owner: self.ancestor.shape.name().to_owned(),
+                method: self.method.clone(),
                 argument_count,
-            )),
+            }),
             dispatch: Some(DispatchTarget {
                 owner: self.ancestor.shape.name().to_owned(),
                 name: self.method.name().to_owned(),

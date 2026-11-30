@@ -5,6 +5,7 @@ use crate::{self as model, TypeName};
 use super::MethodMapper;
 use super::lambdas::functional_method;
 use super::lineage::{class_name, closure, has_variable, lineage};
+use super::links::Declared;
 use super::overloads::{ArgumentType, is_known};
 use super::returns::{Dispatch, Invocation};
 use super::types::named_type;
@@ -46,7 +47,7 @@ impl MethodMapper<'_> {
                 let receiver = self.supertype_named(receiver, &owner)?;
                 self.invoke(&receiver, (name, Dispatch::Instance), arguments)
             })
-            .is_some_and(|invocation| invocation.declared().is_some())
+            .is_some_and(|invocation| invocation.selected().is_some())
     }
 
     pub(super) fn reference_returns_receiver(
@@ -87,7 +88,7 @@ impl MethodMapper<'_> {
         let Some(invocation) = self.invoke(&lookup, (name, Dispatch::Instance), arguments) else {
             return false;
         };
-        let Some(declared) = invocation.declared() else {
+        let Some(declared) = Declared::of_invocation(self.types, &invocation) else {
             return false;
         };
         if declared.has_fixed_dispatch() {

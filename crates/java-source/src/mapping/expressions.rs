@@ -113,7 +113,7 @@ impl MethodMapper<'_> {
         let resolved = self.resolve(call, expected);
         let declared = resolved
             .as_ref()
-            .and_then(|resolved| resolved.invocation.declared().cloned());
+            .and_then(|resolved| Declared::of_invocation(self.types, &resolved.invocation));
         let returns_receiver = self.record_call_identity(call, declared.as_ref());
         let targets = resolved
             .map(|resolved| resolved.targets)
@@ -186,13 +186,10 @@ impl MethodMapper<'_> {
     }
 
     fn produces_keys(&mut self, call: &model::Call) -> bool {
+        let types = self.types;
         self.invocation_of(call)
-            .and_then(|found| {
-                found
-                    .declared()
-                    .map(|declared| declared.produces_keys(self.types))
-            })
-            .unwrap_or(false)
+            .and_then(|found| Declared::of_invocation(types, &found))
+            .is_some_and(|declared| declared.produces_keys(types))
     }
 
     fn argument_links(
@@ -210,9 +207,10 @@ impl MethodMapper<'_> {
                 declared.links(self.types, index, inherited)
             }
             model::Expression::Call(nested) => {
+                let types = self.types;
                 let nested = self
                     .invocation_of(nested)
-                    .and_then(|found| found.declared().cloned());
+                    .and_then(|found| Declared::of_invocation(types, &found));
                 ArgumentLinks {
                     inherited: nested.map_or_else(Vec::new, |nested| {
                         declared.inherited_by(index, &nested, inherited)
@@ -263,7 +261,7 @@ impl MethodMapper<'_> {
             .map(|found| found.expecting(self.types, expected));
         let declared = invocation
             .as_ref()
-            .and_then(|found| found.declared().cloned());
+            .and_then(|found| Declared::of_invocation(self.types, found));
         let mut creation = Creation::new(self.type_ref_or_object(&created.created));
         let targets: Vec<_> = (0..created.arguments.len())
             .map(|index| {
