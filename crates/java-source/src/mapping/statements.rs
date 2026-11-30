@@ -42,7 +42,7 @@ impl MethodMapper<'_> {
                 update,
                 body,
             } => {
-                let outer: HashSet<_> = self.locals.keys().cloned().collect();
+                let outer: HashSet<_> = self.resolver.locals.keys().cloned().collect();
                 self.statements(init);
                 let written = assigned_in(body, condition.iter().chain(update));
                 let invariants = self.unwritten_locals(&written);
@@ -63,7 +63,7 @@ impl MethodMapper<'_> {
                 body,
             } => {
                 let iterable = self.expression(iterable);
-                self.locals.insert(
+                self.resolver.locals.insert(
                     variable.name.clone(),
                     self.type_ref(&variable.declared_type),
                 );
@@ -94,7 +94,7 @@ impl MethodMapper<'_> {
                 catches,
                 finally,
             } => {
-                let outer: HashSet<_> = self.locals.keys().cloned().collect();
+                let outer: HashSet<_> = self.resolver.locals.keys().cloned().collect();
                 let before = self.exact_locals.clone();
                 let mut written = assigned_in(resources, []);
                 written.extend(assigned_in(body, []));
@@ -150,7 +150,9 @@ impl MethodMapper<'_> {
 
     fn local(&mut self, local: &LocalVariable) {
         let declared = self.type_ref(&local.declared_type);
-        self.locals.insert(local.name.clone(), declared.clone());
+        self.resolver
+            .locals
+            .insert(local.name.clone(), declared.clone());
         self.exact_locals.remove(&local.name);
         let Some(initializer) = &local.initializer else {
             return;
@@ -167,7 +169,8 @@ impl MethodMapper<'_> {
             _ => TypeRef::class("java.lang.Throwable"),
         };
         let value = Value::parameter(&caught.name, declared.clone());
-        self.locals
+        self.resolver
+            .locals
             .insert(caught.name.clone(), Some(declared.clone()));
         self.steps.assign(&caught.name, Some(declared), value);
         self.statements(&caught.body);

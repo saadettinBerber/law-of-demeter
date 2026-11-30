@@ -51,10 +51,10 @@ impl MethodMapper<'_> {
         if let Some(known) = self.lambdas.get(&key) {
             return known.clone();
         }
-        let outer = mem::take(&mut self.memo);
+        let outer = mem::take(&mut self.resolver.memo);
         let outer_lambdas = mem::take(&mut self.lambdas);
         let mapped = self.map_lambda(lambda, target);
-        self.memo = outer;
+        self.resolver.memo = outer;
         self.lambdas = outer_lambdas;
         self.lambdas.insert(key, mapped.clone());
         mapped
@@ -84,7 +84,7 @@ impl MethodMapper<'_> {
             self.expression(result)
         });
         let yields = mem::replace(&mut self.yields, outer_yields).unwrap_or_default();
-        self.lambda_parameters = outer_parameters;
+        self.resolver.lambda_parameters = outer_parameters;
         self.exact_locals = outer_exact;
         self.returns = outer_returns;
         let mapped = mem::replace(&mut self.steps, outer_steps).into_lambda(Lambda::new(&names));
@@ -95,7 +95,7 @@ impl MethodMapper<'_> {
         };
         Mapped {
             lambda,
-            result: common_result(self.types, &yields),
+            result: common_result(self.resolver.types, &yields),
         }
     }
 
@@ -108,13 +108,13 @@ impl MethodMapper<'_> {
     }
 
     fn enter_scope(&mut self, typed: &[Typed]) -> HashMap<String, TypeRef> {
-        let mut scope = self.lambda_parameters.clone();
+        let mut scope = self.resolver.lambda_parameters.clone();
         for parameter in typed {
             if let Some(known) = parameter.known() {
                 scope.insert(parameter.name.clone(), known.clone());
             }
         }
-        mem::replace(&mut self.lambda_parameters, scope)
+        mem::replace(&mut self.resolver.lambda_parameters, scope)
     }
 
     fn typed_parameters(&self, lambda: &model::Lambda, target: Option<&TypeRef>) -> Vec<Typed> {
@@ -140,7 +140,7 @@ impl MethodMapper<'_> {
         target: Option<&TypeRef>,
     ) -> Vec<Option<TypeRef>> {
         let count = lambda.parameters.len();
-        match target.and_then(|target| functional_method(self.types, target)) {
+        match target.and_then(|target| functional_method(self.resolver.types, target)) {
             Some(functional) if functional.parameters.len() == count => functional
                 .parameters
                 .into_iter()

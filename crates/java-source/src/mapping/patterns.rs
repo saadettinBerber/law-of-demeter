@@ -65,7 +65,8 @@ impl MethodMapper<'_> {
         for binding in bindings {
             self.exact_locals.remove(&binding.name);
             let declared = self.type_ref_or_object(&binding.declared_type);
-            self.locals
+            self.resolver
+                .locals
                 .insert(binding.name.clone(), Some(declared.clone()));
             let value = Expression::cast(declared.clone(), subject.clone());
             self.steps.assign(&binding.name, Some(declared), value);

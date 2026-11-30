@@ -67,18 +67,22 @@ fn map_file(file: &SourceFile, types: &Types) -> MappedFile {
     }
 }
 
-struct MethodMapper<'a> {
+struct Resolver<'a> {
     file: &'a SourceFile,
     types: &'a Types,
     class: &'a Class,
-    method: &'a ParsedMethod,
     bounds: Bounds,
     parameters: HashMap<&'a str, TypeRef>,
     locals: HashMap<String, Option<TypeRef>>,
-    exact_locals: HashSet<String>,
     lambda_parameters: HashMap<String, TypeRef>,
-    yields: Option<Vec<Option<TypeRef>>>,
     memo: Memo,
+}
+
+struct MethodMapper<'a> {
+    resolver: Resolver<'a>,
+    method: &'a ParsedMethod,
+    exact_locals: HashSet<String>,
+    yields: Option<Vec<Option<TypeRef>>>,
     lambdas: HashMap<(usize, Option<TypeRef>), Mapped>,
     returns: Option<TypeRef>,
     steps: Steps,
@@ -92,32 +96,36 @@ impl<'a> MethodMapper<'a> {
         method: &'a ParsedMethod,
     ) -> Self {
         let bounds = bounds_of(file, class, method);
+        let parameters = method
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.name.as_str(),
+                    types::type_ref_or_object(&parameter.declared_type, &bounds),
+                )
+            })
+            .collect();
+        let returns = method
+            .returns
+            .as_ref()
+            .and_then(|returns| types::type_ref(returns, &bounds));
         Self {
-            file,
-            types,
-            class,
+            resolver: Resolver {
+                file,
+                types,
+                class,
+                bounds,
+                parameters,
+                locals: HashMap::new(),
+                lambda_parameters: HashMap::new(),
+                memo: Memo::default(),
+            },
             method,
-            parameters: method
-                .parameters
-                .iter()
-                .map(|parameter| {
-                    (
-                        parameter.name.as_str(),
-                        types::type_ref_or_object(&parameter.declared_type, &bounds),
-                    )
-                })
-                .collect(),
-            locals: HashMap::new(),
             exact_locals: HashSet::new(),
-            lambda_parameters: HashMap::new(),
             yields: None,
-            memo: Memo::default(),
             lambdas: HashMap::new(),
-            returns: method
-                .returns
-                .as_ref()
-                .and_then(|returns| types::type_ref(returns, &bounds)),
-            bounds,
+            returns,
             steps: Steps::default(),
         }
     }
@@ -128,7 +136,7 @@ impl<'a> MethodMapper<'a> {
         } else {
             &self.method.name
         };
-        let method = Method::new(&self.class.name, name, self.method.line);
+        let method = Method::new(&self.resolver.class.name, name, self.method.line);
         if let Some(body) = &self.method.body {
             self.statements(body);
         }
@@ -136,11 +144,11 @@ impl<'a> MethodMapper<'a> {
     }
 
     fn type_ref(&self, declared: &DeclaredType) -> Option<TypeRef> {
-        types::type_ref(declared, &self.bounds)
+        types::type_ref(declared, &self.resolver.bounds)
     }
 
     fn type_ref_or_object(&self, declared: &DeclaredType) -> TypeRef {
-        types::type_ref_or_object(declared, &self.bounds)
+        types::type_ref_or_object(declared, &self.resolver.bounds)
     }
 
     fn class_literal_type(&self, named: &DeclaredType) -> TypeRef {
@@ -148,11 +156,16 @@ impl<'a> MethodMapper<'a> {
     }
 
     fn parameter_type(&self, name: &str) -> TypeRef {
-        self.parameters.get(name).cloned().unwrap_or_else(object)
+        self.resolver
+            .parameters
+            .get(name)
+            .cloned()
+            .unwrap_or_else(object)
     }
 
     fn field_type(&self, class_name: &str, field: &str) -> TypeRef {
-        self.file
+        self.resolver
+            .file
             .classes
             .iter()
             .find(|class| class.name == class_name)
@@ -168,7 +181,8 @@ impl<'a> MethodMapper<'a> {
     }
 
     fn captured_type(&self, name: &str) -> TypeRef {
-        self.class
+        self.resolver
+            .class
             .captured
             .iter()
             .rfind(|variable| variable.name == name)

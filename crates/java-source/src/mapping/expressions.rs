@@ -19,7 +19,7 @@ impl MethodMapper<'_> {
                 Expression::local(name)
             }
             model::Expression::Field(name) => {
-                Expression::field(name, self.field_type(&self.class.name, name))
+                Expression::field(name, self.field_type(&self.resolver.class.name, name))
             }
             model::Expression::OuterField { owner, name } => {
                 Expression::field(name, self.field_type(owner, name))
@@ -111,9 +111,9 @@ impl MethodMapper<'_> {
                 .map_or(Expression::This, Expression::static_type),
         };
         let resolved = self.resolve(call, expected);
-        let declared = resolved
-            .as_ref()
-            .and_then(|resolved| Declared::of_invocation(self.types, &resolved.invocation));
+        let declared = resolved.as_ref().and_then(|resolved| {
+            Declared::of_invocation(self.resolver.types, &resolved.invocation)
+        });
         let returns_receiver = self.record_call_identity(call, declared.as_ref());
         let targets = resolved
             .map(|resolved| resolved.targets)
@@ -176,7 +176,7 @@ impl MethodMapper<'_> {
         ) {
             return None;
         }
-        let mut same = self.class.methods.iter().filter(|method| {
+        let mut same = self.resolver.class.methods.iter().filter(|method| {
             method.name == call.name && method.parameters.len() == call.arguments.len()
         });
         match (same.next(), same.next()) {
@@ -186,7 +186,7 @@ impl MethodMapper<'_> {
     }
 
     fn produces_keys(&mut self, call: &model::Call) -> bool {
-        let types = self.types;
+        let types = self.resolver.types;
         self.invocation_of(call)
             .and_then(|found| Declared::of_invocation(types, &found))
             .is_some_and(|declared| declared.produces_keys(types))
@@ -204,10 +204,10 @@ impl MethodMapper<'_> {
         };
         match argument {
             model::Expression::Lambda(_) | model::Expression::MethodReference { .. } => {
-                declared.links(self.types, index, inherited)
+                declared.links(self.resolver.types, index, inherited)
             }
             model::Expression::Call(nested) => {
-                let types = self.types;
+                let types = self.resolver.types;
                 let nested = self
                     .invocation_of(nested)
                     .and_then(|found| Declared::of_invocation(types, &found));
@@ -247,9 +247,9 @@ impl MethodMapper<'_> {
             .enumerate()
             .map(|(index, argument)| match argument {
                 model::Expression::Call(nested) if self.produces_keys(nested) => {
-                    declared.value_flow(self.types, index)
+                    declared.value_flow(self.resolver.types, index)
                 }
-                _ if is_functional(argument) => declared.result_flow(self.types, index),
+                _ if is_functional(argument) => declared.result_flow(self.resolver.types, index),
                 _ => Flow::None,
             })
             .collect()
@@ -258,10 +258,10 @@ impl MethodMapper<'_> {
     fn creation(&mut self, created: &model::New, expected: Option<&TypeRef>) -> Expression {
         let invocation = self
             .constructor_of(created)
-            .map(|found| found.expecting(self.types, expected));
+            .map(|found| found.expecting(self.resolver.types, expected));
         let declared = invocation
             .as_ref()
-            .and_then(|found| Declared::of_invocation(self.types, found));
+            .and_then(|found| Declared::of_invocation(self.resolver.types, found));
         let mut creation = Creation::new(self.type_ref_or_object(&created.created));
         let targets: Vec<_> = (0..created.arguments.len())
             .map(|index| {
@@ -352,7 +352,7 @@ impl MethodMapper<'_> {
                 None => value,
             };
         };
-        let declared = self.locals.get(name).cloned().flatten();
+        let declared = self.resolver.locals.get(name).cloned().flatten();
         let mapped = self.expression_expecting(value, declared.as_ref());
         self.record_local_identity(name, declared.as_ref(), value);
         self.steps.assign(name, declared, mapped);
@@ -377,7 +377,9 @@ impl MethodMapper<'_> {
 
     fn field_type_of(&self, target: &model::Expression) -> Option<TypeRef> {
         match target {
-            model::Expression::Field(name) => Some(self.field_type(&self.class.name, name)),
+            model::Expression::Field(name) => {
+                Some(self.field_type(&self.resolver.class.name, name))
+            }
             model::Expression::OuterField { owner, name } => Some(self.field_type(owner, name)),
             _ => None,
         }

@@ -34,24 +34,24 @@ impl MethodMapper<'_> {
         expected: Option<&TypeRef>,
     ) -> Option<TypeRef> {
         let key = (address(call), expected.cloned());
-        if let Some(known) = self.memo.calls.get(&key) {
+        if let Some(known) = self.resolver.memo.calls.get(&key) {
             return known.clone();
         }
-        let types = self.types;
+        let types = self.resolver.types;
         let returned = self
             .resolve(call, expected)
             .and_then(|resolved| resolved.invocation.returned_open(types, expected));
-        self.memo.calls.insert(key, returned.clone());
+        self.resolver.memo.calls.insert(key, returned.clone());
         returned
     }
 
     pub(super) fn invocation_of(&mut self, call: &model::Call) -> Option<Invocation> {
         let key = address(call);
-        if let Some(known) = self.memo.invocations.get(&key) {
+        if let Some(known) = self.resolver.memo.invocations.get(&key) {
             return known.clone();
         }
         let found = self.find_invocation(call);
-        self.memo.invocations.insert(key, found.clone());
+        self.resolver.memo.invocations.insert(key, found.clone());
         found
     }
 
@@ -59,7 +59,7 @@ impl MethodMapper<'_> {
         let receiver = self.receiver_type(call)?;
         let arguments = self.argument_types(&call.arguments);
         self.invoked(
-            lineage(self.types, &receiver),
+            lineage(self.resolver.types, &receiver),
             (&call.name, Dispatch::Any),
             &arguments,
             false,
@@ -69,7 +69,7 @@ impl MethodMapper<'_> {
     pub(super) fn constructor_of(&mut self, created: &model::New) -> Option<Invocation> {
         let receiver = self.type_ref(&created.created)?;
         let arguments = self.argument_types(&created.arguments);
-        let mut own = lineage(self.types, &receiver);
+        let mut own = lineage(self.resolver.types, &receiver);
         own.truncate(1);
         let is_the_class = own
             .first()
@@ -108,13 +108,13 @@ impl MethodMapper<'_> {
             model::Expression::Call(call) => self.call_argument(call),
             other => self
                 .type_of(other)
-                .map(|type_ref| ArgumentType::of_type(self.types, type_ref)),
+                .map(|type_ref| ArgumentType::of_type(self.resolver.types, type_ref)),
         }
     }
 
     fn call_argument(&mut self, call: &model::Call) -> Option<ArgumentType> {
         match self.call_type(call) {
-            Some(known) => Some(ArgumentType::of_type(self.types, known)),
+            Some(known) => Some(ArgumentType::of_type(self.resolver.types, known)),
             None => self.open_return_of(call).map(ArgumentType::Open),
         }
     }
@@ -149,7 +149,7 @@ impl MethodMapper<'_> {
     }
 
     fn own_type(&self) -> TypeRef {
-        TypeRef::class(&self.class.name)
+        TypeRef::class(&self.resolver.class.name)
     }
 
     fn on_demand_owner(&self, candidates: &[TypeName], call: &model::Call) -> Option<TypeRef> {
@@ -162,7 +162,7 @@ impl MethodMapper<'_> {
     }
 
     fn declares(&self, owner: &TypeRef, call: &model::Call, dispatch: Dispatch) -> bool {
-        let ancestors = lineage(self.types, owner);
+        let ancestors = lineage(self.resolver.types, owner);
         let declared = self.candidates(
             &ancestors,
             (&call.name, dispatch),
@@ -174,11 +174,15 @@ impl MethodMapper<'_> {
 
     pub(super) fn type_of(&mut self, expression: &model::Expression) -> Option<TypeRef> {
         match expression {
-            model::Expression::This => Some(TypeRef::class(&self.class.name)),
+            model::Expression::This => Some(TypeRef::class(&self.resolver.class.name)),
             model::Expression::Parameter(name) => Some(self.parameter_type(name)),
-            model::Expression::LambdaParameter(name) => self.lambda_parameters.get(name).cloned(),
-            model::Expression::Local(name) => self.locals.get(name).cloned().flatten(),
-            model::Expression::Field(name) => Some(self.field_type(&self.class.name, name)),
+            model::Expression::LambdaParameter(name) => {
+                self.resolver.lambda_parameters.get(name).cloned()
+            }
+            model::Expression::Local(name) => self.resolver.locals.get(name).cloned().flatten(),
+            model::Expression::Field(name) => {
+                Some(self.field_type(&self.resolver.class.name, name))
+            }
             model::Expression::OuterField { owner, name } => Some(self.field_type(owner, name)),
             model::Expression::Captured(name) => Some(self.captured_type(name)),
             model::Expression::Type(name) => Some(named_type(name)),
@@ -364,7 +368,7 @@ impl MethodMapper<'_> {
         arguments: &[Option<ArgumentType>],
         anonymous_creation: bool,
     ) -> Option<Invocation> {
-        let types = self.types;
+        let types = self.resolver.types;
         let candidates = self.candidates(
             &ancestors,
             (method, dispatch),
@@ -508,7 +512,7 @@ impl MethodMapper<'_> {
         let Some(target) = &invocation.dispatch else {
             return false;
         };
-        let ancestors = lineage(self.types, receiver);
+        let ancestors = lineage(self.resolver.types, receiver);
         let matching: Vec<_> = ancestors
             .iter()
             .flat_map(|ancestor| {
@@ -561,7 +565,7 @@ impl MethodMapper<'_> {
                     other.ancestor.shape.kind() == TypeKind::Interface
                         && other.ancestor.shape.name() != candidate.ancestor.shape.name()
                         && super::lineage::closure(
-                            self.types,
+                            self.resolver.types,
                             &TypeRef::class(other.ancestor.shape.name()),
                         )
                         .iter()
@@ -619,12 +623,12 @@ impl MethodMapper<'_> {
         let receiver = ancestors.first().map(|ancestor| ancestor.shape.name());
         if method.is_private() {
             return receiver == Some(owner)
-                && self.nest_host(owner) == self.nest_host(&self.class.name);
+                && self.nest_host(owner) == self.nest_host(&self.resolver.class.name);
         }
         if method.is_public() {
             return true;
         }
-        let same_package = package_of(owner) == package_of(&self.class.name);
+        let same_package = package_of(owner) == package_of(&self.resolver.class.name);
         if !method.is_protected() {
             return same_package
                 && ancestors
@@ -647,14 +651,15 @@ impl MethodMapper<'_> {
     }
 
     fn is_subtype(&self, subtype: &str, supertype: &str) -> bool {
-        super::lineage::closure(self.types, &TypeRef::class(subtype))
+        super::lineage::closure(self.resolver.types, &TypeRef::class(subtype))
             .iter()
             .any(|ancestor| class_name(ancestor) == Some(supertype))
     }
 
     fn enclosing_classes(&self) -> impl Iterator<Item = &str> {
-        std::iter::successors(Some(self.class.name.as_str()), |name| {
-            self.file
+        std::iter::successors(Some(self.resolver.class.name.as_str()), |name| {
+            self.resolver
+                .file
                 .classes
                 .iter()
                 .find(|class| class.name == *name)
@@ -664,6 +669,7 @@ impl MethodMapper<'_> {
 
     fn nest_host<'a>(&'a self, mut name: &'a str) -> &'a str {
         while let Some(outer) = self
+            .resolver
             .file
             .classes
             .iter()

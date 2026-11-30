@@ -31,15 +31,16 @@ impl MethodMapper<'_> {
     }
 
     fn declared_field(&self, owner: &TypeRef, name: &str, only_static: bool) -> Option<TypeRef> {
-        lineage(self.types, owner).into_iter().find_map(|ancestor| {
-            let field = ancestor
-                .shape
-                .fields()
-                .iter()
-                .find(|field| field.name() == name && (!only_static || field.is_static()))?;
-            Some(substitute(field.type_ref(), &|variable| {
-                ancestor.bound(variable)
-            }))
-        })
+        lineage(self.resolver.types, owner)
+            .into_iter()
+            .find_map(|ancestor| {
+                let field =
+                    ancestor.shape.fields().iter().find(|field| {
+                        field.name() == name && (!only_static || field.is_static())
+                    })?;
+                Some(substitute(field.type_ref(), &|variable| {
+                    ancestor.bound(variable)
+                }))
+            })
     }
 }
