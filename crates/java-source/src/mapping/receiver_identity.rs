@@ -30,10 +30,7 @@ impl MethodMapper<'_> {
         let exact_result = fixed
             && (declared.is_some_and(Declared::returns_exact_type)
                 || (returns_receiver && exact_receiver && same_return_type));
-        self.resolver
-            .memo
-            .exact_calls
-            .insert(address(call), exact_result);
+        self.exact_calls.insert(address(call), exact_result);
         returns_receiver
     }
 
@@ -55,8 +52,6 @@ impl MethodMapper<'_> {
         match value {
             model::Expression::New(created) => created.anonymous_class.is_none(),
             model::Expression::Call(call) => self
-                .resolver
-                .memo
                 .exact_calls
                 .get(&address(call))
                 .copied()

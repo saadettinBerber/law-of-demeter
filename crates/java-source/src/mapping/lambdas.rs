@@ -36,9 +36,11 @@ impl MethodMapper<'_> {
         }
         let outer = mem::take(&mut self.resolver.memo);
         let outer_lambdas = mem::take(&mut self.lambdas);
+        let outer_exact_calls = mem::take(&mut self.exact_calls);
         let mapped = self.map_lambda(lambda, target);
         self.resolver.memo = outer;
         self.lambdas = outer_lambdas;
+        self.exact_calls = outer_exact_calls;
         self.lambdas.insert(key, mapped.clone());
         mapped
     }
