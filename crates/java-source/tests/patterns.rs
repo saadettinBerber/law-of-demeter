@@ -191,3 +191,25 @@ fn a_catch_parameter_keeps_its_declared_types_and_is_a_local_in_the_catch_body()
         [Statement::Expression(call(local("e"), "go", vec![], 6))]
     );
 }
+
+#[test]
+fn a_switch_qualified_record_pattern_binds_its_components() {
+    let body = body_of(
+        "void f(Object o) {\n switch (o) {\n case Order.Line(Customer c, var qty) -> c.pay();\n default -> {}\n }\n}",
+    );
+
+    let Statement::Expression(Expression::Switch(switch)) = &body[0] else {
+        panic!("expected a switch, got {body:?}");
+    };
+    assert_eq!(
+        switch.branches[0].bindings,
+        [
+            component("c", DeclaredType::class("shop.Customer")),
+            component("qty", DeclaredType::Var),
+        ]
+    );
+    assert_eq!(
+        switch.branches[0].body,
+        [Statement::Expression(call(local("c"), "pay", vec![], 4))]
+    );
+}
