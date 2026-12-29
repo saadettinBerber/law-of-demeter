@@ -158,6 +158,26 @@ fn the_jdk_home_and_the_release_are_read() {
 }
 
 #[test]
+fn json_is_a_flag_for_both_java_and_rust_modes() {
+    let java = parsed(&["-s", "src", "--json"]);
+    let rust = parsed(&["--rust=Cargo.toml", "--package=shop", "--json"]);
+
+    assert_eq!(
+        java,
+        Command::Check(Arguments {
+            sources: vec![PathBuf::from("src")],
+            json: true,
+            ..Arguments::default()
+        })
+    );
+    let Command::Check(rust_arguments) = rust else {
+        panic!("check command")
+    };
+    assert!(rust_arguments.json);
+    assert!(rust_arguments.rust.is_some());
+}
+
+#[test]
 fn show_allowed_is_a_flag() {
     let command = parsed(&["-s", "src", "--show-allowed"]);
 
@@ -295,6 +315,7 @@ fn the_usage_text_names_every_option() {
         "--jdk-home",
         "--release",
         "--show-allowed",
+        "--json",
         "--only",
         "--skill",
         "update",

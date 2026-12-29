@@ -1,4 +1,4 @@
-use law_of_demeter_core::application::{Finding, HybridFinding, ReadError, Report};
+use law_of_demeter_core::application::{AnalysisIssue, Finding, HybridFinding, ReadError, Report};
 
 use std::collections::BTreeMap;
 
@@ -39,9 +39,7 @@ fn render_named(
             .collect()
     };
     let mut text = String::new();
-    let has_violation = findings
-        .iter()
-        .any(|finding| finding.is_violation() && !finding.is_unresolved());
+    let has_violation = findings.iter().any(is_real_violation);
     if !has_violation
         && report.hybrid_classes().is_empty()
         && (display.is_none() || !incomplete(report))
@@ -52,10 +50,7 @@ fn render_named(
     section(
         &mut text,
         "Violations",
-        finding_lines(
-            |finding| finding.is_violation() && !finding.is_unresolved(),
-            "Violation",
-        ),
+        finding_lines(is_real_violation, "Violation"),
     );
     section(
         &mut text,
@@ -66,7 +61,7 @@ fn render_named(
         section(
             &mut text,
             "Allowed calls",
-            finding_lines(|finding| !finding.is_violation(), "Allowed"),
+            finding_lines(is_allowed, "Allowed"),
         );
     }
     section(
@@ -105,13 +100,7 @@ fn render_named(
                         Some(line) => format!("{}:{line}", issue.path().display()),
                         None => issue.path().display().to_string(),
                     };
-                    let owner = issue
-                        .owner()
-                        .map(|target| match target.method_name() {
-                            Some(method) => format!("{}#{method}", display(target.class_name())),
-                            None => display(target.class_name()),
-                        })
-                        .unwrap_or_else(|| "project".into());
+                    let owner = issue_owner(issue, Some(display));
                     format!(
                         "{location}  {owner}  {:?}: {}",
                         issue.kind(),
@@ -147,16 +136,14 @@ fn summary(report: &Report, show_allowed: bool) -> String {
     ] {
         text.push_str(&format!("  {line}\n"));
     }
-    let reasons = reason_counts(report.findings(), |finding| {
-        finding.is_violation() && !finding.is_unresolved()
-    });
+    let reasons = reason_counts(report.findings(), is_real_violation);
     if !reasons.is_empty() {
         text.push_str("\nReasons for violations:\n");
         for (reason, count) in reasons {
             text.push_str(&format!("  {count}  {reason}\n"));
         }
     }
-    let allowed = reason_counts(report.findings(), |finding| !finding.is_violation());
+    let allowed = reason_counts(report.findings(), is_allowed);
     if show_allowed && !allowed.is_empty() {
         text.push_str("\nReasons for allowed calls:\n");
         for (reason, count) in allowed {
@@ -191,24 +178,64 @@ fn section(text: &mut String, title: &str, lines: Vec<String>) {
     text.push('\n');
 }
 
-fn finding_line(
-    finding: &Finding,
-    verdict: &str,
-    display: Option<&dyn Fn(&str) -> String>,
-) -> String {
-    let owner = match display {
+pub(crate) fn is_real_violation(finding: &Finding) -> bool {
+    finding.is_violation() && !finding.is_unresolved()
+}
+
+pub(crate) fn is_allowed(finding: &Finding) -> bool {
+    !finding.is_violation()
+}
+
+pub(crate) fn finding_owner(finding: &Finding, display: Option<&dyn Fn(&str) -> String>) -> String {
+    match display {
         Some(display) => format!(
             "{}#{}",
             display(finding.class_name()),
             finding.method_name()
         ),
         None => format!("{}.{}", finding.class_name(), finding.method_name()),
-    };
+    }
+}
+
+pub(crate) fn hybrid_class_name(
+    finding: &HybridFinding,
+    display: Option<&dyn Fn(&str) -> String>,
+) -> String {
+    display.map_or_else(
+        || finding.hybrid().class().to_owned(),
+        |display| display(finding.hybrid().class()),
+    )
+}
+
+pub(crate) fn issue_owner(
+    issue: &AnalysisIssue,
+    display: Option<&dyn Fn(&str) -> String>,
+) -> String {
+    issue
+        .owner()
+        .map(|target| {
+            let class = display.map_or_else(
+                || target.class_name().to_owned(),
+                |display| display(target.class_name()),
+            );
+            match target.method_name() {
+                Some(method) => format!("{class}#{method}"),
+                None => class,
+            }
+        })
+        .unwrap_or_else(|| "project".into())
+}
+
+fn finding_line(
+    finding: &Finding,
+    verdict: &str,
+    display: Option<&dyn Fn(&str) -> String>,
+) -> String {
     format!(
         "{}:{}  {}  {}()  {}: {}",
         finding.path().display(),
         finding.line(),
-        owner,
+        finding_owner(finding, display),
         finding.call(),
         verdict,
         describe(finding.reason())
@@ -220,10 +247,7 @@ fn hybrid_line(finding: &HybridFinding, display: Option<&dyn Fn(&str) -> String>
     format!(
         "{}  {}  Hybrid class: behavior: {}; setters: {}",
         finding.path().display(),
-        display.map_or_else(
-            || hybrid.class().to_owned(),
-            |display| display(hybrid.class())
-        ),
+        hybrid_class_name(finding, display),
         hybrid.behavior_methods().join(", "),
         hybrid.setters().join(", ")
     )

@@ -13,6 +13,7 @@ use crate::run::Environment;
 pub(crate) fn check(
     arguments: RustArguments,
     show_allowed: bool,
+    json: bool,
     environment: &Environment,
     out: &mut dyn Write,
     err: &mut dyn Write,
@@ -33,14 +34,16 @@ pub(crate) fn check(
     if let Some(target) = &arguments.target {
         options = options.for_target(target);
     }
-    writeln!(
-        err,
-        "Rust manifest: {}\nPackage: {}\nAnalysis output: {}\n",
-        manifest.display(),
-        arguments.package,
-        output.display()
-    )
-    .ok();
+    if !json {
+        writeln!(
+            err,
+            "Rust manifest: {}\nPackage: {}\nAnalysis output: {}\n",
+            manifest.display(),
+            arguments.package,
+            output.display()
+        )
+        .ok();
+    }
     let project = RustProject::load(&manifest, options)
         .map_err(|error| crate::report_text::error_line(&error))?;
     let names = Names::new(&project, &metadata)?;
@@ -72,7 +75,7 @@ pub(crate) fn check(
         }
         uncertainty = Some(all);
     }
-    if !report.unmatched_targets().is_empty() {
+    if !json && !report.unmatched_targets().is_empty() {
         writeln!(
             err,
             "Selection could not be verified because project analysis is incomplete: {}",
@@ -80,37 +83,44 @@ pub(crate) fn check(
         )
         .ok();
     }
-    write!(
-        out,
-        "{}",
-        render_rust(
-            &report,
-            show_allowed,
-            &|name| names.display(name),
-            uncertainty.as_ref()
-        )
-    )
-    .ok();
     let counts = report.counts();
-    if incomplete(&report) || uncertainty.is_some() {
-        Ok((
+    let result = if incomplete(&report) || uncertainty.is_some() {
+        (
             3,
             format!(
                 "incomplete analysis; {} violations, {} hybrid classes",
                 counts.violations, counts.hybrid_classes
             ),
-        ))
+        )
     } else if counts.violations + counts.hybrid_classes > 0 {
-        Ok((
+        (
             1,
             format!(
                 "{} violations, {} hybrid classes",
                 counts.violations, counts.hybrid_classes
             ),
-        ))
+        )
     } else {
-        Ok((0, "no violations".into()))
-    }
+        (0, "no violations".into())
+    };
+    let rendered = if json {
+        crate::report_json::render_rust(
+            &report,
+            show_allowed,
+            result.0,
+            &|name| names.display(name),
+            uncertainty.as_ref(),
+        )?
+    } else {
+        render_rust(
+            &report,
+            show_allowed,
+            &|name| names.display(name),
+            uncertainty.as_ref(),
+        )
+    };
+    write!(out, "{rendered}").ok();
+    Ok(result)
 }
 
 fn absolute(directory: &Path, path: &Path) -> Result<PathBuf, String> {

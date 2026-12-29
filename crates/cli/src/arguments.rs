@@ -12,6 +12,7 @@ pub struct Arguments {
     pub jdk_home: Option<PathBuf>,
     pub release: Option<u32>,
     pub show_allowed: bool,
+    pub json: bool,
     pub targets: Vec<Target>,
 }
 
@@ -60,6 +61,7 @@ Options:
       --jdk-home <DIR>      JDK directory (default: JAVA_HOME, then javac on PATH)
       --release <VERSION>   Java release to read (default: the JDK's own release)
       --show-allowed        Also lists the allowed calls with the rule they follow
+      --json                Writes the report as JSON to standard output
       --only <TARGET>       Checks only a class (shop.Order) with its nested classes, or a
                             method (shop.Order#pay); can be given more than once; quote
                             names that contain $
@@ -155,6 +157,7 @@ pub fn parse<I: IntoIterator<Item = OsString>>(arguments: I) -> Result<Command, 
                 parsed.release = Some(release(&value(&option, &mut arguments)?)?);
             }
             "--show-allowed" => parsed.show_allowed = true,
+            "--json" => parsed.json = true,
             "--only" => targets.push(value(&option, &mut arguments)?),
             _ if option.starts_with('-') => {
                 return Err(UsageError(format!("unknown option: {option}")));

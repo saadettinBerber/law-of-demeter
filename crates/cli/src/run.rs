@@ -40,6 +40,7 @@ pub fn run<I: IntoIterator<Item = OsString>>(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
+    let mut json_mode = false;
     let (code, result) = match parse(arguments) {
         Ok(Command::Help) => {
             write!(out, "{}", usage()).ok();
@@ -49,26 +50,40 @@ pub fn run<I: IntoIterator<Item = OsString>>(
             write!(out, "{}", skill()).ok();
             return CLEAN;
         }
-        Ok(Command::Check(mut arguments)) => match if let Some(rust) = arguments.rust.take() {
-            crate::rust_check::check(*rust, arguments.show_allowed, environment, out, err)
-        } else {
-            check(arguments, environment, mapper, out, err).map(|counts| verdict(&counts))
-        } {
-            Ok(result) => {
-                writeln!(err).ok();
-                result
+        Ok(Command::Check(mut arguments)) => {
+            json_mode = arguments.json;
+            match if let Some(rust) = arguments.rust.take() {
+                crate::rust_check::check(
+                    *rust,
+                    arguments.show_allowed,
+                    arguments.json,
+                    environment,
+                    out,
+                    err,
+                )
+            } else {
+                check(arguments, environment, mapper, out, err)
+            } {
+                Ok(result) => {
+                    if !json_mode {
+                        writeln!(err).ok();
+                    }
+                    result
+                }
+                Err(message) => {
+                    writeln!(err, "Error: {message}").ok();
+                    failed()
+                }
             }
-            Err(message) => {
-                writeln!(err, "Error: {message}").ok();
-                failed()
-            }
-        },
+        }
         Err(UsageError(message)) => {
             write!(err, "Error: {message}\n\n{}", usage()).ok();
             failed()
         }
     };
-    writeln!(err, "Result: {result} (exit code {code})").ok();
+    if !json_mode {
+        writeln!(err, "Result: {result} (exit code {code})").ok();
+    }
     code
 }
 
@@ -99,7 +114,7 @@ fn check(
     mapper: Option<&Mapper>,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> Result<Counts, String> {
+) -> Result<(u8, String), String> {
     if arguments.sources.is_empty() {
         let layout = maven_layout(&environment.working_directory);
         if layout.sources.is_empty() {
@@ -121,7 +136,9 @@ fn check(
     )
     .map_err(|UsageError(message)| message)?;
     let mapper = mapper.ok_or("no source parser is connected")?;
-    announce(&arguments, &jdk, release, err);
+    if !arguments.json {
+        announce(&arguments, &jdk, release, err);
+    }
     let walked = java_files(&arguments.sources);
     let sources = SourceFiles::new(walked.files, mapper).with_errors(walked.errors);
     let types = ClassFileTypes::new(arguments.classpath, Some((jdk, release)));
@@ -131,8 +148,14 @@ fn check(
     if !report.unmatched_targets().is_empty() {
         return Err(unmatched_message(&report));
     }
-    write!(out, "{}", render(&report, arguments.show_allowed)).ok();
-    Ok(report.counts())
+    let result = verdict(&report.counts());
+    let output = if arguments.json {
+        crate::report_json::render(&report, arguments.show_allowed, result.0)?
+    } else {
+        render(&report, arguments.show_allowed)
+    };
+    write!(out, "{output}").ok();
+    Ok(result)
 }
 
 fn unmatched_message(report: &Report) -> String {

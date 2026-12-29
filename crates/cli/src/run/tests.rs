@@ -579,3 +579,77 @@ fn an_unmatched_target_is_shown_with_the_files_that_could_not_be_read() {
         outcome.err
     );
 }
+
+#[test]
+fn json_mode_outputs_clean_java_report_without_stderr_noise() {
+    let root = project(&[("Order.java", "clean")]);
+
+    let outcome = check(root.path(), &["--json"], Some(&mapper_by_text));
+    let parsed: serde_json::Value = serde_json::from_str(&outcome.out).expect("valid JSON");
+
+    assert_eq!(outcome.code, CLEAN);
+    assert_eq!(outcome.err, "");
+    assert_eq!(parsed["schema_version"], 1);
+    assert_eq!(parsed["language"], "java");
+    assert_eq!(parsed["exit_code"], 0);
+    assert_eq!(parsed["counts"]["files"], 1);
+    assert_eq!(parsed["counts"]["methods"], 1);
+    assert_eq!(parsed["counts"]["allowed"], 1);
+    assert_eq!(parsed["counts"]["violations"], 0);
+    assert_eq!(parsed["allowed"], serde_json::json!([]));
+}
+
+#[test]
+fn json_mode_outputs_violations_hybrids_and_allowed_when_requested() {
+    let root = project(&[
+        ("Shipping.java", "violation"),
+        ("Account.java", "hybrid"),
+        ("Order.java", "clean"),
+    ]);
+
+    let outcome = check(
+        root.path(),
+        &["--json", "--show-allowed"],
+        Some(&mapper_by_text),
+    );
+    let parsed: serde_json::Value = serde_json::from_str(&outcome.out).expect("valid JSON");
+
+    assert_eq!(outcome.code, VIOLATIONS);
+    assert_eq!(outcome.err, "");
+    assert_eq!(parsed["exit_code"], 1);
+    assert_eq!(parsed["counts"]["violations"], 1);
+    assert_eq!(parsed["counts"]["hybrid_classes"], 1);
+    assert_eq!(parsed["violations"].as_array().map(Vec::len), Some(1));
+    assert_eq!(parsed["hybrid_classes"].as_array().map(Vec::len), Some(1));
+    assert_eq!(parsed["allowed"].as_array().map(Vec::len), Some(2));
+}
+
+#[test]
+fn json_mode_keeps_stdout_empty_and_fatal_error_on_stderr_on_failure() {
+    let root = project(&[("Order.java", "clean")]);
+
+    let outcome = check(
+        root.path(),
+        &["--json", "--only", "app.Missing"],
+        Some(&mapper_by_text),
+    );
+
+    assert_eq!(outcome.code, FAILURE);
+    assert_eq!(outcome.out, "");
+    assert_eq!(outcome.err, "Error: nothing matches --only: app.Missing\n");
+}
+
+#[test]
+fn json_mode_invalid_usage_exits_two_with_empty_stdout() {
+    let outcome = execute(&["--json", "--verbose"]);
+
+    assert_eq!(outcome.code, FAILURE);
+    assert_eq!(outcome.out, "");
+    assert!(
+        outcome
+            .err
+            .starts_with("Error: unknown option: --verbose\n"),
+        "{}",
+        outcome.err
+    );
+}
